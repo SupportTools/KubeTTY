@@ -62,9 +62,11 @@ k get deploy "$src_deploy" -n "$src_ns" -o json | jq --arg ns "$ns" --arg sid "$
      metadata: {name: "poc-sshd", namespace: $ns, labels: {app: "poc-sshd"}},
      spec: {replicas: 1, strategy: {type: "Recreate"},
        selector: {matchLabels: {app: "poc-sshd"}},
-       template: {metadata: {labels: {app: "poc-sshd"}},
+       template: {metadata: {labels: {app: "poc-sshd", "kubetty.io/poc": "sshd"}},
          spec: ($s
            | .hostname = "poc-sshd" | .serviceAccountName = "poc-sshd"
+           | .affinity = {podAntiAffinity: {preferredDuringSchedulingIgnoredDuringExecution: [{weight: 100,
+               podAffinityTerm: {topologyKey: "kubernetes.io/hostname", labelSelector: {matchLabels: {"kubetty.io/poc": "sshd"}}}}]}}
            | del(.serviceAccount, .topologySpreadConstraints)
            | .volumes = [(.volumes[] | if .name == "data" then .persistentVolumeClaim.claimName = "poc-sshd-data" else . end),
                {name: "ssh-config", configMap: {name: "poc-sshd-config", defaultMode: 493}},

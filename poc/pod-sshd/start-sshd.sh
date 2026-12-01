@@ -55,4 +55,15 @@ echo "SetEnv ${setenv[*]}" >> "$cfg"
 ) &
 log "sshd supervisor started (pid $!)"
 
+# Pod-network POC: WebSocket /ssh bridge to sshd, started once the binary is copied onto the PVC.
+bridge=/home/mmattox/.poc-sshws/poc-sshws
+(
+  while :; do
+    if [ -x "$bridge" ]; then
+      "$bridge" bridge -listen :8022 -target 127.0.0.1:22 || log "bridge exited rc=$?"
+    fi
+    sleep 2
+  done
+) &
+
 exec /usr/local/bin/kubetty-entrypoint "$@"

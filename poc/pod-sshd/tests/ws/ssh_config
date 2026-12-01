@@ -1,0 +1,18 @@
+Host ws pf
+  HostName poc-sshd
+  User mmattox
+  HostKeyAlias poc-sshd.kubetty
+  UserKnownHostsFile /work/known_hosts
+  StrictHostKeyChecking yes
+  IdentityFile /work/client/id_ed25519
+  CertificateFile /work/client/id_ed25519-cert.pub
+  IdentitiesOnly yes
+  IdentityAgent none
+  BatchMode yes
+  ServerAliveInterval 30
+
+Host ws
+  ProxyCommand /work/poc-sshws proxy -url ws://poc-relay:8080/ssh/ws -token-file /etc/relay/token
+
+Host pf
+  ProxyCommand /work/poc-sshws proxy -url ws://poc-relay:8080/ssh/pf -token-file /etc/relay/token

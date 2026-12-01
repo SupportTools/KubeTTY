@@ -1,0 +1,5 @@
+raw_kubectl_ws_sftp_down#1 rc=124 ms=60010 bytes=56140800
+raw_kubectl_spdy_sftp_down#1 rc=124 ms=60011 bytes=47001600
+raw_kubectl_ws_sftp_down#2 rc=124 ms=60008 bytes=29506560
+raw_kubectl_spdy_sftp_down#2 rc=124 ms=60010 bytes=66063360
+orphans_before_cleanup: 8

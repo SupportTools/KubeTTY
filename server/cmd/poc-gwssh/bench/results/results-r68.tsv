@@ -1,0 +1,23 @@
+pod=poc-gwssh-c97d78c7d-7pgtr idle_rss_kib=15468
+expect up=e3804b8c down=19e5d494 size=1073741824
+label	wall_s	MiB_s	server_cpu_pct	server_rss_max_MiB	rc	bytes
+pod_disk_write	10.7	95.8	0	19	0	
+kubectl_exec_up	30.6	33.5	0	19	1	1073741824:e3804b8c 
+kubectl_exec_down	40.2	25.5	0	12	0	1070923776:f69ca415 
+kubectl_spdy_up	16.8	61.0	0	11	0	1073741824:e3804b8c 
+kubectl_spdy_down	33.0	31.0	0	12	0	1073741824:19e5d494 
+ssh_cat_up	35.6	28.8	23	20	255	1073741824:e3804b8c 
+ssh_cat_down	30.0	34.1	71	21	0	1070039040:a8d96e10 
+scp_up	61.6	16.6	0	22	255	26112000:97854e05 
+scp_down	61.5	16.6	0	22	255	14361600:93179096 
+scp_legacy_up	67.5	15.2	11	22	1	1073741824:e3804b8c 
+scp_legacy_down	71.6	14.3	29	19	1	1073741824:19e5d494 
+sftp_up	61.6	16.6	0	21	255	22978560:925ed15b 
+sftp_down	61.5	16.7	0	18	255	13317120:1ac7194f 
+rsync_up	61.5	16.7	12	22	12	1073741824:e3804b8c 
+rsync_down	61.4	16.7	34	20	12	1073741824:19e5d494 
+scp_aesgcm_up	61.5	16.7	0	22	255	33423360:6f52224e 
+scp_aesgcm_down	61.5	16.7	1	22	255	15406080:e9789fd4 
+pod_local_http	1.5	667.3	1	16	0	
+ssh_L_http_down	34.0	30.1	49	20	0	1073741824:19e5d494 
+end_rss_kib=20100

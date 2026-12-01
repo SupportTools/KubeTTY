@@ -1,0 +1,7 @@
+pod=poc-gwssh-c97d78c7d-7pgtr idle_rss_kib=30952
+label	wall_s	MiB_s	server_cpu_pct	server_rss_max_MiB	rc
+pod_disk_write	11.1	92.2	0	35	0
+kubectl_exec_up	13.6	75.2	0	35	0
+kubectl_exec_down	11.6	88.2	0	35	0
+kubectl_spdy_up	240.0	4.3	0	35	124
+kubectl_spdy_down	11.1	92.2	0	35	0

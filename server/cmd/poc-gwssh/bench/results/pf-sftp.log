@@ -1,0 +1,11 @@
+# in-cluster, poc-gwssh-gw pod, 2026-12-01 ~22:05Z; sftp get of 1 GiB, 60 s timeout
+# sftp-server behind "socat TCP-LISTEN:18200,bind=127.0.0.1,fork EXEC:/usr/lib/openssh/sftp-server" in the project pod
+sftp_over_gwssh_L_down#1 rc=124 ms=60006 bytes=47262720
+sftp_over_kubectl_pf_down#1 rc=124 ms=60005 bytes=56924160
+sftp_over_gwssh_L_down#2 rc=255 ms=30517 bytes=
+sftp_over_kubectl_pf_down#2 rc=255 ms=30517 bytes=
+sftp_over_gwssh_L_up#1 rc=255 ms=30519 bytes=
+sftp_over_kubectl_pf_up#1 rc=255 ms=30515 bytes=
+# control: same socat chain entirely inside the project pod (no kubelet streaming)
+pod_local_sftp_via_socat#1 rc=0 ms=3736 bytes=1073741824
+pod_local_sftp_via_socat#2 rc=0 ms=3756 bytes=1073741824

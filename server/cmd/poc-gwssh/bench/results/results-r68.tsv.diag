@@ -1,0 +1,97 @@
+## kubectl_exec_up rc=1 remote:
+total 1048580
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:23 kubectl.bin
+    174 Sl   poll_schedule_timeout.    01:06:53 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+## local:
+total 0
+## ssh_cat_up rc=255 remote:
+total 1048576
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:26 raw.bin
+    174 Sl   poll_schedule_timeout.    01:09:35 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+## local:
+total 0
+## scp_up rc=255 remote:
+total 25500
+-rw-r--r-- 1 mmattox mmattox 26112000 Dec  1 21:27 scp.bin
+    174 Sl   poll_schedule_timeout.    01:11:26 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+## local:
+total 0
+## scp_down rc=255 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:12:31 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            01:01 /usr/lib/openssh/sftp-server
+## local:
+total 14045
+-rw-r--r-- 1 mmattox mmattox 14361600 Dec  1 15:28 scp.bin
+## scp_legacy_up rc=1 remote:
+total 1048576
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:29 scpO.bin
+    174 Sl   poll_schedule_timeout.    01:13:41 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            02:11 /usr/lib/openssh/sftp-server
+## local:
+total 0
+## scp_legacy_down rc=1 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:15:01 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            03:31 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               01:11 scp -f dl/1g.bin
+## local:
+total 1049289
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 15:31 scpO.bin
+## sftp_up rc=255 remote:
+total 22440
+-rw-r--r-- 1 mmattox mmattox 22978560 Dec  1 21:32 sftp.bin
+    174 Sl   poll_schedule_timeout.    01:16:14 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            04:44 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               02:24 scp -f dl/1g.bin
+## local:
+total 0
+## sftp_down rc=255 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:17:18 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            05:48 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               03:28 scp -f dl/1g.bin
+   3100 Ss   -                            01:02 /usr/lib/openssh/sftp-server
+## local:
+total 13025
+-rw-r--r-- 1 mmattox mmattox 13317120 Dec  1 15:33 sftp.bin
+## rsync_up rc=12 remote:
+total 1048576
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:34 rsync.bin
+    174 Sl   poll_schedule_timeout.    01:18:21 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            06:51 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               04:31 scp -f dl/1g.bin
+   3100 Ss   -                            02:05 /usr/lib/openssh/sftp-server
+## local:
+total 0
+## rsync_down rc=12 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:19:32 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            08:02 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               05:42 scp -f dl/1g.bin
+   3100 Ss   -                            03:16 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       01:01 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+## local:
+total 1049289
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 15:36 rsync.bin
+## scp_aesgcm_up rc=255 remote:
+total 32640
+-rw-r--r-- 1 mmattox mmattox 33423360 Dec  1 21:36 scpgcm.bin
+    174 Sl   poll_schedule_timeout.    01:20:44 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            09:14 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               06:54 scp -f dl/1g.bin
+   3100 Ss   -                            04:28 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       02:13 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+## local:
+total 0
+## scp_aesgcm_down rc=255 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:21:47 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            10:17 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               07:57 scp -f dl/1g.bin
+   3100 Ss   -                            05:31 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       03:16 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            01:01 /usr/lib/openssh/sftp-server
+## local:
+total 15065
+-rw-r--r-- 1 mmattox mmattox 15406080 Dec  1 15:37 scpgcm.bin

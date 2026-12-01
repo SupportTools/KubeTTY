@@ -1,0 +1,25 @@
+## sftp_down rc=124 remote:
+total 0
+    174 Sl   poll_schedule_timeout.       46:23 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   1008 Ss   -                            35:52 /usr/lib/openssh/sftp-server
+   1087 Ss   -                            25:37 /usr/lib/openssh/sftp-server
+   1094 Ss   -                            23:37 /usr/lib/openssh/sftp-server
+   1138 Ss   -                            20:53 /usr/lib/openssh/sftp-server
+   1144 Ss   -                            19:52 /usr/lib/openssh/sftp-server
+   1752 Ss   -                            01:30 /usr/lib/openssh/sftp-server
+## local:
+total 29836
+-rw-r--r-- 1 mmattox mmattox 30551040 Dec  1 21:01 sftp.bin
+## rsync_down rc=124 remote:
+total 0
+    174 Sl   poll_schedule_timeout.       48:16 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   1008 Ss   -                            37:45 /usr/lib/openssh/sftp-server
+   1087 Ss   -                            27:30 /usr/lib/openssh/sftp-server
+   1094 Ss   -                            25:30 /usr/lib/openssh/sftp-server
+   1138 Ss   -                            22:46 /usr/lib/openssh/sftp-server
+   1144 Ss   -                            21:45 /usr/lib/openssh/sftp-server
+   1752 Ss   -                            03:23 /usr/lib/openssh/sftp-server
+   1805 Ss   poll_schedule_timeout.       01:31 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+## local:
+total 1048576
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:03 rsync.bin

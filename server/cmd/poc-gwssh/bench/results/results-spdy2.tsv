@@ -1,0 +1,25 @@
+pod=poc-gwssh-c97d78c7d-7pgtr idle_rss_kib=16400
+label	wall_s	MiB_s	server_cpu_pct	server_rss_max_MiB	rc
+kubectl_spdy_down	39.1	26.2	0	22	0
+ssh_cat_up	120.1	8.5	6	29	124
+ssh_cat_down	32.0	32.0	47	29	0
+scp_up	120.0	8.5	0	29	124
+scp_down	120.5	8.5	0	25	124
+sftp_down	120.4	8.5	0	25	124
+--- sizes and sha256
+total 1077908
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 20:33 raw.bin
+-rw-r--r-- 1 mmattox mmattox   30028800 Dec  1 20:35 scp.bin
+total 2119008
+-rw-rw-r-- 1 mmattox mmattox 1073741824 Dec  1 14:33 kubectlspdy.bin
+-rw-rw-r-- 1 mmattox mmattox 1073741824 Dec  1 14:35 raw.bin
+-rw-r--r-- 1 mmattox mmattox    4961280 Dec  1 14:37 scp.bin
+-rw-r--r-- 1 mmattox mmattox   15928320 Dec  1 14:39 sftp.bin
+local_src=e3804b8c3d6800f3 pod_src=19e5d494853a2987
+up/raw.bin OK
+up/scp.bin MISMATCH
+down/kubectlspdy.bin OK
+down/raw.bin OK
+down/scp.bin MISMATCH
+down/sftp.bin MISMATCH
+end_rss_kib=22956

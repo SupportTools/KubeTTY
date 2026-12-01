@@ -1,0 +1,14 @@
+pod=poc-gwssh-c97d78c7d-7pgtr idle_rss_kib=17280
+expect up=e3804b8c down=19e5d494 size=1073741824
+label	wall_s	MiB_s	server_cpu_pct	server_rss_max_MiB	rc	bytes
+ssh_cat_up	90.4	11.3	9	29	124	1073741824:e3804b8c 
+ssh_cat_down	33.6	30.4	47	28	0	1073741824:19e5d494 
+scp_up	90.4	11.3	0	21	124	24545280:29e73620 
+scp_down	90.5	11.3	0	19	124	12272640:806c9a51 
+scp_legacy_up	90.5	11.3	9	23	124	1073741824:e3804b8c 
+scp_legacy_down	90.5	11.3	18	21	124	1073741824:19e5d494 
+rsync_up	90.5	11.3	10	24	124	1073741824:e3804b8c 
+rsync_down	90.4	11.3	18	23	124	1073741824:19e5d494 
+pod_local_http	1.5	668.2	1	16	0	
+ssh_L_http_down	35.6	28.8	43	19	0	1073741824:19e5d494 
+end_rss_kib=20484

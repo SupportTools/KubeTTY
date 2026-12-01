@@ -1,0 +1,13 @@
+== 1. server keepalives reach the client (interval 5s, 12s session)
+keepalive requests seen by client: 2
+== 2. client keepalives answered (ServerAliveInterval=2 CountMax=2, 10s session)
+rc=0
+== 3. frozen client is dropped by the server
+server closed after 17s frozen: 1 timeout log lines
+remote 'sleep 301' still running after drop: 1
+/home/mmattox/work/kubetty/poc-gwssh/keepalive.sh: line 28: 3649628 Killed                     ssh $F -o ServerAliveInterval=0 poc 'sleep 301'
+== 4. killed client, TTY and non-TTY: are remote processes cleaned up?
+/home/mmattox/work/kubetty/poc-gwssh/keepalive.sh: line 33: 3651171 Killed                     ssh $F poc 'sleep 302'
+/home/mmattox/work/kubetty/poc-gwssh/keepalive.sh: line 33: 3651172 Killed                     ssh $F -tt poc 'sleep 303' < /dev/null > /dev/null
+non-tty 'sleep 302' left: 1
+tty 'sleep 303' left: 1

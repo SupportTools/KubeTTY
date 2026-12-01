@@ -1,0 +1,13 @@
+## sftp_up rc=124 remote:
+total 162948
+-rw-r--r-- 1 mmattox mmattox 166855680 Dec  1 22:01 sftp.bin
+    174 Sl   poll_schedule_timeout.    01:46:21 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+## local:
+total 0
+## sftp_down rc=124 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:47:53 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   3838 Ss   -                            01:31 /usr/lib/openssh/sftp-server
+## local:
+total 8928
+-rw-r--r-- 1 mmattox mmattox 9139200 Dec  1 22:03 sftp.bin

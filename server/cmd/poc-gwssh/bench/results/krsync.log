@@ -1,0 +1,5 @@
+# in-cluster, rsync -e 'kubectl exec -i <pod> -c kubetty --' pod:/home/mmattox/dl/1g.bin, 60 s timeout, no SSH server
+raw_kubectl_ws_rsync_down#1 rc=124 ms=60404 bytes=1073741824   remote rsync left: 1
+raw_kubectl_spdy_rsync_down#1 rc=0 ms=10894 bytes=1073741824   remote rsync left: 0
+raw_kubectl_ws_rsync_down#2 rc=124 ms=60404 bytes=1073741824   remote rsync left: 1
+raw_kubectl_spdy_rsync_down#2 rc=0 ms=10732 bytes=1073741824   remote rsync left: 0

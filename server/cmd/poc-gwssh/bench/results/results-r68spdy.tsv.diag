@@ -1,0 +1,86 @@
+## ssh_cat_up rc=124 remote:
+total 1048580
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:40 raw.bin
+    174 Sl   poll_schedule_timeout.    01:24:26 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            12:56 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               10:36 scp -f dl/1g.bin
+   3100 Ss   -                            08:10 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       05:55 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            03:40 /usr/lib/openssh/sftp-server
+## local:
+total 0
+## scp_up rc=124 remote:
+total 23972
+-rw-r--r-- 1 mmattox mmattox 24545280 Dec  1 21:42 scp.bin
+    174 Sl   poll_schedule_timeout.    01:26:49 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            15:19 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               12:59 scp -f dl/1g.bin
+   3100 Ss   -                            10:33 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       08:18 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            06:03 /usr/lib/openssh/sftp-server
+## local:
+total 0
+## scp_down rc=124 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:28:21 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            16:51 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               14:31 scp -f dl/1g.bin
+   3100 Ss   -                            12:05 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       09:50 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            07:35 /usr/lib/openssh/sftp-server
+   3420 Ss   -                            01:30 /usr/lib/openssh/sftp-server
+## local:
+total 12005
+-rw-r--r-- 1 mmattox mmattox 12272640 Dec  1 15:43 scp.bin
+## scp_legacy_up rc=124 remote:
+total 1048580
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:45 scpO.bin
+    174 Sl   poll_schedule_timeout.    01:29:54 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            18:24 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               16:04 scp -f dl/1g.bin
+   3100 Ss   -                            13:38 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       11:23 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            09:08 /usr/lib/openssh/sftp-server
+   3420 Ss   -                            03:03 /usr/lib/openssh/sftp-server
+## local:
+total 0
+## scp_legacy_down rc=124 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:31:34 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            20:04 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               17:44 scp -f dl/1g.bin
+   3100 Ss   -                            15:18 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       13:03 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            10:48 /usr/lib/openssh/sftp-server
+   3420 Ss   -                            04:43 /usr/lib/openssh/sftp-server
+   3482 Ss   anon_pipe_read               01:31 scp -f dl/1g.bin
+## local:
+total 1049289
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 15:47 scpO.bin
+## rsync_up rc=124 remote:
+total 1048580
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 21:48 rsync.bin
+    174 Sl   poll_schedule_timeout.    01:33:15 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            21:45 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               19:25 scp -f dl/1g.bin
+   3100 Ss   -                            16:59 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       14:44 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            12:29 /usr/lib/openssh/sftp-server
+   3420 Ss   -                            06:24 /usr/lib/openssh/sftp-server
+   3482 Ss   anon_pipe_read               03:12 scp -f dl/1g.bin
+## local:
+total 0
+## rsync_down rc=124 remote:
+total 0
+    174 Sl   poll_schedule_timeout.    01:35:00 /usr/lib/x86_64-linux-gnu/xfce4/panel/wrapper-2.0 /usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libsystray.so 6 25165832 systray Status Tray Plugin Provides status notifier items (application indicators) and legacy systray items
+   2974 Ss   -                            23:30 /usr/lib/openssh/sftp-server
+   3036 Ss   anon_pipe_read               21:10 scp -f dl/1g.bin
+   3100 Ss   -                            18:44 /usr/lib/openssh/sftp-server
+   3163 Ss   poll_schedule_timeout.       16:29 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+   3226 Ss   -                            14:14 /usr/lib/openssh/sftp-server
+   3420 Ss   -                            08:09 /usr/lib/openssh/sftp-server
+   3482 Ss   anon_pipe_read               04:57 scp -f dl/1g.bin
+   3546 Ss   poll_schedule_timeout.       01:30 rsync --server --sender -e.LsfxCIvu . dl/1g.bin
+## local:
+total 1049289
+-rw-r--r-- 1 mmattox mmattox 1073741824 Dec  1 15:50 rsync.bin

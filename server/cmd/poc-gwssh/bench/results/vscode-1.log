@@ -1,0 +1,12 @@
+== install over exec (ssh -T poc bash, script on stdin, like Remote-SSH)
+downloaded
+PORT=41573
+install+start rc=0 wall=3.361913018s
+== SOCKS (-D), the Remote-SSH default
+socks http=302 t=0.235452s
+socks localhost http=302 t=0.019361s
+== local forward (-L)
+-L http=302 bytes=0 t=0.221031s
+== websocket upgrade through -L (VS Code remote protocol endpoint)
+HTTP/1.1 101 Switching Protocols
+== stop server

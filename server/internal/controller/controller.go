@@ -624,6 +624,12 @@ func (c *Controller) handleDeleting(ctx context.Context, p *projects.Project) er
 		}
 	}
 
+	if err := c.clientset.NetworkingV1().NetworkPolicies(cfg.Namespace).Delete(ctx, cfg.NetworkPolicyName(p.Name), metav1.DeleteOptions{}); err != nil {
+		if !errors.IsNotFound(err) {
+			logger.WithError(err).Warn("Failed to delete NetworkPolicy")
+		}
+	}
+
 	c.deleteEnvSecret(ctx, p, logger)
 
 	// Note: We intentionally don't delete the PVC to preserve data
@@ -1160,7 +1166,7 @@ func (c *Controller) updateServiceIfNeeded(ctx context.Context, p *projects.Proj
 // which require additional ports in the ingress rules (e.g., VNC port 5901).
 func (c *Controller) updateNetworkPolicyIfNeeded(ctx context.Context, p *projects.Project, cfg ResourceConfig) error {
 	logger := log.WithField("project", p.Name)
-	netPolName := fmt.Sprintf("%s-ingress", cfg.ResourceName(p.Name))
+	netPolName := cfg.NetworkPolicyName(p.Name)
 
 	// Get current NetworkPolicy
 	existingNetPol, err := c.clientset.NetworkingV1().NetworkPolicies(cfg.Namespace).Get(ctx, netPolName, metav1.GetOptions{})

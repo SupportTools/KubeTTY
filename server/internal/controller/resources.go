@@ -160,6 +160,11 @@ func BuildPVC(p *projects.Project, cfg ResourceConfig) *corev1.PersistentVolumeC
 	}
 }
 
+// NetworkPolicyName returns the name of the project's ingress NetworkPolicy.
+func (c ResourceConfig) NetworkPolicyName(projectName string) string {
+	return fmt.Sprintf("%s-ingress", c.ResourceName(projectName))
+}
+
 // TemplateSyncJobName returns the name for the template sync Job.
 // Name format: {prefix}{project-name}-sync
 func (c ResourceConfig) TemplateSyncJobName(projectName string) string {
@@ -341,7 +346,7 @@ func BuildService(p *projects.Project, cfg ResourceConfig) *corev1.Service {
 // BuildNetworkPolicy admits only the gateway namespace, so a sandbox cannot skip the gateway's access checks.
 // Name format: {prefix}{project-name}-ingress
 func BuildNetworkPolicy(p *projects.Project, cfg ResourceConfig, gatewayNamespace string) *networkingv1.NetworkPolicy {
-	resourceName := fmt.Sprintf("%s-ingress", cfg.ResourceName(p.Name))
+	resourceName := cfg.NetworkPolicyName(p.Name)
 
 	// Define ports to allow - HTTP is always included
 	ingressPorts := []networkingv1.NetworkPolicyPort{

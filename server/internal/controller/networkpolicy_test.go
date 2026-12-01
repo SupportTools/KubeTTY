@@ -5,8 +5,10 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/supporttools/KubeTTY/server/internal/projects"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/kubernetes/fake"
@@ -107,5 +109,51 @@ func TestUpdateNetworkPolicyIfNeeded_LeavesAMatchingPolicyAlone(t *testing.T) {
 		if a.GetVerb() != "get" {
 			t.Errorf("unexpected %s on %s for an up-to-date policy", a.GetVerb(), a.GetResource().Resource)
 		}
+	}
+}
+
+func TestHandleDeleting_RemovesTheNetworkPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		alreadyGone bool
+	}{
+		{name: "policy exists", alreadyGone: false},
+		{name: "policy already gone", alreadyGone: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := newControllerConfig()
+			cfg.ResourceConfig.GatewayNamespace = testGatewayNamespace
+			client := fake.NewSimpleClientset()
+			store := newMockStore()
+			ctrl := NewWithClient(cfg, store, client)
+			p := newTestProjectWithStatus("np-delete", projects.StatusPending)
+			store.addProject(p)
+			ctx := context.Background()
+			if err := ctrl.handlePending(ctx, p); err != nil {
+				t.Fatalf("handlePending: %v", err)
+			}
+			policies := client.NetworkingV1().NetworkPolicies(cfg.ResourceConfig.Namespace)
+			name := cfg.ResourceConfig.NetworkPolicyName(p.Name)
+			if _, err := policies.Get(ctx, name, metav1.GetOptions{}); err != nil {
+				t.Fatalf("handlePending did not create the NetworkPolicy: %v", err)
+			}
+			if tc.alreadyGone {
+				if err := policies.Delete(ctx, name, metav1.DeleteOptions{}); err != nil {
+					t.Fatalf("pre-delete: %v", err)
+				}
+			}
+
+			p.Status = projects.StatusDeleting
+			if err := ctrl.handleDeleting(ctx, p); err != nil {
+				t.Fatalf("handleDeleting: %v", err)
+			}
+
+			if _, err := policies.Get(ctx, name, metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+				t.Errorf("NetworkPolicy still present after delete (err %v)", err)
+			}
+			if _, err := store.Get(ctx, p.ID); err == nil {
+				t.Error("project row was not hard-deleted")
+			}
+		})
 	}
 }

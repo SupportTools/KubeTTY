@@ -578,6 +578,8 @@ func BuildDeployment(p *projects.Project, cfg ResourceConfig, envSecretName stri
 		},
 	})
 
+	volumes = append(volumes, sshHostVolume(p, cfg))
+
 	// Note: Template volume is no longer needed here - template sync is handled
 	// by a separate Job (BuildTemplateSyncJob) that runs before the Deployment.
 	// This avoids keeping the template PVC attached to running project pods.
@@ -677,6 +679,7 @@ func BuildDeployment(p *projects.Project, cfg ResourceConfig, envSecretName stri
 		{Name: "data", MountPath: "/opt", SubPath: "opt"},
 		{Name: "data", MountPath: "/home", SubPath: "home"},
 		{Name: "data", MountPath: "/usr/local/go", SubPath: "usr-local-go"},
+		{Name: "ssh-host", MountPath: sshHostMountPath, ReadOnly: true},
 	}
 
 	if p.DinDEnabled {

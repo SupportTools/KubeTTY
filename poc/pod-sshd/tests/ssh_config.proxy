@@ -1,0 +1,31 @@
+Match host poc-proxy-matchexec exec "bash ~/work/kubetty/poc-sshd/src/tests/sign-only.sh"
+
+Host poc-proxy-agent-noidonly
+  IdentitiesOnly no
+  IdentityAgent ~/work/kubetty/poc-sshd/agent.sock
+  ProxyCommand bash ~/work/kubetty/poc-sshd/src/tests/proxy-sign.sh 0 agent
+
+Host poc-proxy-*
+  HostName 127.0.0.1
+  User mmattox
+  HostKeyAlias poc-sshd.kubetty
+  UserKnownHostsFile ~/work/kubetty/poc-sshd/known_hosts
+  IdentityFile ~/work/kubetty/poc-sshd/client/pc_key
+  IdentitiesOnly yes
+  BatchMode yes
+
+Host poc-proxy-sign
+  IdentityAgent none
+  ProxyCommand bash ~/work/kubetty/poc-sshd/src/tests/proxy-sign.sh 0
+
+Host poc-proxy-sign-slow
+  IdentityAgent none
+  ProxyCommand bash ~/work/kubetty/poc-sshd/src/tests/proxy-sign.sh 0.5
+
+Host poc-proxy-agent
+  IdentityAgent ~/work/kubetty/poc-sshd/agent.sock
+  ProxyCommand bash ~/work/kubetty/poc-sshd/src/tests/proxy-sign.sh 0 agent
+
+Host poc-proxy-matchexec
+  IdentityAgent none
+  ProxyCommand socat - TCP:127.0.0.1:2223

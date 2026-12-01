@@ -1,0 +1,12 @@
+Host poc-sshd
+  HostName 127.0.0.1
+  Port 2223
+  User mmattox
+  HostKeyAlias poc-sshd.kubetty
+  UserKnownHostsFile ~/work/kubetty/poc-sshd/known_hosts
+  StrictHostKeyChecking accept-new
+  IdentityFile ~/work/kubetty/poc-sshd/client/id_ed25519
+  CertificateFile ~/work/kubetty/poc-sshd/client/id_ed25519-cert.pub
+  IdentitiesOnly yes
+  IdentityAgent none
+  BatchMode yes

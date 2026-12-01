@@ -1,0 +1,27 @@
+Port 22
+ListenAddress 127.0.0.1
+PidFile /tmp/kubetty-sshd/sshd.pid
+
+UsePAM no
+PermitRootLogin no
+AllowUsers mmattox
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+
+AuthorizedKeysFile none
+TrustedUserCAKeys /etc/kubetty/ssh/user_ca.pub
+
+AllowTcpForwarding local
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
+GatewayPorts no
+PermitUserEnvironment no
+
+ExposeAuthInfo yes
+PrintMotd no
+LogLevel VERBOSE
+ClientAliveInterval 30
+Subsystem sftp internal-sftp

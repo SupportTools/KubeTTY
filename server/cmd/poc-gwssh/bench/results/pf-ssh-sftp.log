@@ -1,0 +1,17 @@
+# in-cluster, 2026-12-01 ~22:20Z. Client: poc-gwssh-gw pod (SA bound to ClusterRole gateway-dev), kubectl port-forward to the project pod.
+# Server side: non-root OpenSSH 8.9 sshd on 127.0.0.1:2022 (internal-sftp) and socat 127.0.0.1:18200 -> sftp-server. sftp get of 1 GiB.
+# "spdy": SA without get pods/portforward (websocket tunnel forbidden -> SPDY fallback). "wstunnel": Role adds get pods/portforward.
+# Each line group used a fresh kubectl port-forward.
+spdy sftp_inside_ssh_over_pf#1 rc=0 ms=13258 bytes=1073741824
+spdy raw_sftp_over_pf#1 rc=124 ms=60006 bytes=53268480
+spdy sftp_inside_ssh_over_pf#2 rc=255 ms=30021 bytes=          # same forward after the raw stall: "error creating error stream ... Timeout occurred"
+spdy raw_sftp_over_pf#2 rc=255 ms=30523 bytes=
+---
+spdy sftp_inside_ssh_over_pf#1 rc=0 ms=20140 bytes=1073741824
+spdy sftp_inside_ssh_over_pf#2 rc=0 ms=60099 bytes=1073741824
+---
+wstunnel sftp_inside_ssh_over_pf#1 rc=0 ms=16040 bytes=1073741824
+wstunnel sftp_inside_ssh_over_pf#2 rc=0 ms=12732 bytes=1073741824
+---
+wstunnel raw_sftp_over_pf#1 rc=124 ms=60006 bytes=44129280
+wstunnel raw_sftp_over_pf#2 rc=255 ms=30519 bytes=

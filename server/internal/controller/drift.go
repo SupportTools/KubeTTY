@@ -115,11 +115,11 @@ func ComputeDrift(p *projects.Project, running *appsv1.Deployment, cfg ResourceC
 	}
 	desired := BuildDeployment(p, cfg, cfg.EnvSecretName(p.Name))
 
-	want, ok := findContainer(desired, "kubetty")
+	want, ok := findContainer(desired, ProjectContainerName)
 	if !ok {
 		return nil, fmt.Errorf("desired deployment has no kubetty container")
 	}
-	have, ok := findContainer(running, "kubetty")
+	have, ok := findContainer(running, ProjectContainerName)
 	if !ok {
 		// The running Deployment has no kubetty container at all; every
 		// tracked field differs.

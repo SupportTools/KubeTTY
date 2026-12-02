@@ -15,6 +15,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	"github.com/supporttools/KubeTTY/server/internal/config"
+	"github.com/supporttools/KubeTTY/server/internal/controller"
 	gatewayconfig "github.com/supporttools/KubeTTY/server/internal/gateway/config"
 	"github.com/supporttools/KubeTTY/server/internal/gateway/exec"
 	"github.com/supporttools/KubeTTY/server/internal/gateway/health"
@@ -809,19 +810,19 @@ func (m *Manager) newEntry(project gatewayconfig.Project, clientID string, creat
 
 	var proxier relay.Proxier
 	if m.execMode == config.ExecModeExec && m.restConfig != nil {
-		// Use kubectl exec mode
+		selector := controller.ProjectPodSelector(project.ID)
 		log.WithFields(log.Fields{
 			"project_id": project.ID,
 			"namespace":  project.Namespace,
-			"pod":        project.Service, // In exec mode, service name is treated as pod selector prefix
+			"selector":   selector,
 		}).Info("gateway/manager: creating exec relay for tab")
 
 		proxier = exec.NewExecRelay(m.restConfig, exec.RelayConfig{
-			Namespace:  project.Namespace,
-			PodName:    project.Service, // Pod name will be resolved based on service
-			Container:  "",              // Use default container
-			Command:    []string{"/bin/bash", "-l"},
-			BufferSize: 64 * 1024,
+			Namespace:   project.Namespace,
+			PodSelector: selector,
+			Container:   controller.ProjectContainerName,
+			Command:     []string{"/bin/bash", "-l"},
+			BufferSize:  64 * 1024,
 		})
 	} else {
 		// Use WebSocket relay mode (default)

@@ -51,6 +51,7 @@ import (
 	"github.com/supporttools/KubeTTY/server/internal/shared/metrics"
 	sharedserver "github.com/supporttools/KubeTTY/server/internal/shared/server"
 	"github.com/supporttools/KubeTTY/server/internal/shared/util"
+	"github.com/supporttools/KubeTTY/server/internal/shared/wsorigin"
 	"github.com/supporttools/KubeTTY/server/migrations"
 	"github.com/supporttools/KubeTTY/server/pkg/logging"
 )
@@ -512,7 +513,7 @@ func main() {
 		projCtrl:        projCtrl,
 		leaderElector:   leaderElector,
 		upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool { return true },
+			CheckOrigin: wsorigin.SameHost,
 		},
 		uiFS:        uiFS,
 		appMetrics:  appMetrics,

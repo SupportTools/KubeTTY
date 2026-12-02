@@ -29,6 +29,7 @@ import (
 	"github.com/supporttools/KubeTTY/server/internal/shared/health"
 	"github.com/supporttools/KubeTTY/server/internal/shared/ptylogger"
 	sharedserver "github.com/supporttools/KubeTTY/server/internal/shared/server"
+	"github.com/supporttools/KubeTTY/server/internal/shared/wsorigin"
 	"github.com/supporttools/KubeTTY/server/pkg/logging"
 )
 
@@ -346,7 +347,7 @@ func main() {
 		cfg:  &cfg,
 		ptys: make(map[string]*ptySession),
 		upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool { return true },
+			CheckOrigin: wsorigin.NoBrowser,
 		},
 		appMetrics: appMetrics,
 		ptyLogger:  ptyLog,

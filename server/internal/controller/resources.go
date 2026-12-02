@@ -27,6 +27,9 @@ const (
 	labelProject     = "kubetty.io/project"
 
 	managedByValue = "kubetty-controller"
+
+	// ProjectContainerName is the project pod container that runs kubetty-project and the user shell.
+	ProjectContainerName = "kubetty"
 )
 
 // imagePullPolicyForTag returns the appropriate ImagePullPolicy for a given image tag.
@@ -702,7 +705,7 @@ func BuildDeployment(p *projects.Project, cfg ResourceConfig, envSecretName stri
 	}
 
 	kubettyContainer := corev1.Container{
-		Name:            "kubetty",
+		Name:            ProjectContainerName,
 		Image:           fmt.Sprintf("%s:%s", p.ImageRepository, p.ImageTag),
 		ImagePullPolicy: imagePullPolicyForTag(p.ImageTag),
 		Env:             kubettyEnv,
@@ -910,4 +913,9 @@ func projectSelectorLabels(p *projects.Project, cfg ResourceConfig) map[string]s
 		labelInstance: p.Name,
 		labelProject:  p.Name,
 	}
+}
+
+// ProjectPodSelector returns the label selector that matches a project's pods.
+func ProjectPodSelector(projectName string) string {
+	return fmt.Sprintf("%s=%s,%s=%s", labelApp, "kubetty", labelInstance, projectName)
 }

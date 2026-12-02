@@ -482,7 +482,7 @@ func (c *Controller) handleCreating(ctx context.Context, p *projects.Project) er
 		// Get pod IP
 		podIP := ""
 		pods, err := c.clientset.CoreV1().Pods(cfg.Namespace).List(ctx, metav1.ListOptions{
-			LabelSelector: fmt.Sprintf("%s=%s,%s=%s", labelApp, "kubetty", labelInstance, p.Name),
+			LabelSelector: ProjectPodSelector(p.Name),
 		})
 		if err == nil && len(pods.Items) > 0 {
 			podIP = pods.Items[0].Status.PodIP
@@ -693,7 +693,7 @@ func (c *Controller) checkProjectHealth(ctx context.Context, p *projects.Project
 	// Get pod IP
 	podIP := ""
 	pods, err := c.clientset.CoreV1().Pods(cfg.Namespace).List(ctx, metav1.ListOptions{
-		LabelSelector: fmt.Sprintf("%s=%s,%s=%s", labelApp, "kubetty", labelInstance, p.Name),
+		LabelSelector: ProjectPodSelector(p.Name),
 	})
 	if err == nil && len(pods.Items) > 0 {
 		podIP = pods.Items[0].Status.PodIP
@@ -781,7 +781,7 @@ func (c *Controller) tryHealProject(ctx context.Context, p *projects.Project) {
 	// Get pod IP for health check update
 	podIP := ""
 	pods, err := c.clientset.CoreV1().Pods(cfg.Namespace).List(ctx, metav1.ListOptions{
-		LabelSelector: fmt.Sprintf("%s=%s,%s=%s", labelApp, "kubetty", labelInstance, p.Name),
+		LabelSelector: ProjectPodSelector(p.Name),
 	})
 	if err == nil && len(pods.Items) > 0 {
 		podIP = pods.Items[0].Status.PodIP
@@ -998,7 +998,7 @@ func (c *Controller) GetDeploymentStatus(ctx context.Context, p *projects.Projec
 	}
 
 	pods, _ := c.clientset.CoreV1().Pods(cfg.Namespace).List(ctx, metav1.ListOptions{
-		LabelSelector: fmt.Sprintf("%s=%s,%s=%s", labelApp, "kubetty", labelInstance, p.Name),
+		LabelSelector: ProjectPodSelector(p.Name),
 	})
 
 	status := &DeploymentStatus{

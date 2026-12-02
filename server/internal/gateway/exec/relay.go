@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	log "github.com/sirupsen/logrus"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
 	"github.com/supporttools/KubeTTY/server/internal/gateway/relay"
@@ -25,6 +26,7 @@ const (
 type RelayConfig struct {
 	Namespace    string
 	PodName      string
+	PodSelector  string // When set, each connect resolves a Running and Ready pod and ignores PodName
 	Container    string
 	Command      []string
 	BufferSize   int           // Output buffer size (default 64KB)
@@ -50,6 +52,7 @@ const (
 type ExecRelay struct {
 	config     RelayConfig
 	restConfig *rest.Config
+	podClient  kubernetes.Interface
 
 	mu         sync.RWMutex
 	session    *Session
@@ -90,7 +93,7 @@ func NewExecRelay(restConfig *rest.Config, cfg RelayConfig) *ExecRelay {
 		cfg.RetryDelay = DefaultRetryDelay
 	}
 
-	return &ExecRelay{
+	r := &ExecRelay{
 		config:        cfg,
 		restConfig:    restConfig,
 		status:        RelayStatusIdle,
@@ -100,6 +103,37 @@ func NewExecRelay(restConfig *rest.Config, cfg RelayConfig) *ExecRelay {
 		clients:       make(map[*websocket.Conn]struct{}),
 		pausedClients: make(map[*websocket.Conn]bool),
 	}
+	if cfg.PodSelector != "" && restConfig != nil {
+		if client, err := kubernetes.NewForConfig(restConfig); err == nil {
+			r.podClient = client
+		} else {
+			log.WithFields(log.Fields{
+				"namespace": cfg.Namespace,
+				"selector":  cfg.PodSelector,
+				"error":     err.Error(),
+			}).Error("gateway/exec: cannot build client for pod lookup")
+		}
+	}
+	return r
+}
+
+func (r *ExecRelay) resolvePod(ctx context.Context) (string, error) {
+	if r.config.PodSelector == "" {
+		return r.config.PodName, nil
+	}
+	if r.podClient == nil {
+		return "", fmt.Errorf("cannot resolve pod for %q: no Kubernetes client", r.config.PodSelector)
+	}
+	pod, err := FindReadyPod(ctx, r.podClient, r.config.Namespace, r.config.PodSelector)
+	if err != nil {
+		return "", err
+	}
+	log.WithFields(log.Fields{
+		"namespace": r.config.Namespace,
+		"selector":  r.config.PodSelector,
+		"pod":       pod,
+	}).Debug("gateway/exec: resolved pod")
+	return pod, nil
 }
 
 // Status returns the current relay status.
@@ -213,10 +247,20 @@ func (r *ExecRelay) reconnect(ctx context.Context) error {
 		return fmt.Errorf("cannot reconnect: no Kubernetes client configuration")
 	}
 
-	// Attempt to create new session
+	podName, err := r.resolvePod(ctx)
+	if err != nil {
+		log.WithFields(log.Fields{
+			"namespace": r.config.Namespace,
+			"selector":  r.config.PodSelector,
+			"attempt":   attempt,
+			"error":     err.Error(),
+		}).Warn("gateway/exec: reconnection failed to resolve pod")
+		return err
+	}
+
 	session, err := NewSession(r.restConfig, SessionConfig{
 		Namespace: r.config.Namespace,
-		PodName:   r.config.PodName,
+		PodName:   podName,
 		Container: r.config.Container,
 		Command:   r.config.Command,
 	})
@@ -367,9 +411,16 @@ func (r *ExecRelay) ensureSession(ctx context.Context) error {
 
 	r.setStatus(RelayStatusConnecting, nil)
 
+	podName, err := r.resolvePod(ctx)
+	if err != nil {
+		// Idle, not Closed: a closed relay ends the tab, and the pod may become ready soon.
+		r.setStatus(RelayStatusIdle, err)
+		return err
+	}
+
 	session, err := NewSession(r.restConfig, SessionConfig{
 		Namespace: r.config.Namespace,
-		PodName:   r.config.PodName,
+		PodName:   podName,
 		Container: r.config.Container,
 		Command:   r.config.Command,
 	})

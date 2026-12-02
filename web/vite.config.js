@@ -20,6 +20,8 @@ export default defineConfig({
                 changeOrigin: true,
                 secure: true,
                 ws: true,
+                // The gateway rejects WebSocket upgrades from a foreign Origin.
+                headers: { origin: 'https://kubetty-dev.support.tools' },
             },
         }
     }

@@ -45,7 +45,7 @@ while True:
         n += 1
         ts = time.monotonic()
         os.write(fd, f"echo $(({n}*2))-tick\n".encode())
-        _, st = wait_for(fd, re.compile(f"\n{n * 2}-tick".encode()), 30)
+        _, st = wait_for(fd, re.compile(f"[\r\n]{n * 2}-tick".encode()), 30)
         rtt = time.monotonic() - ts
         worst = max(worst, rtt)
         if st != "ok":

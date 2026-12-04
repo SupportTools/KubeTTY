@@ -195,42 +195,53 @@ func TestClientIPFromRequest_NilRequest(t *testing.T) {
 	}
 }
 
-// TestClientIPFromRequest_XForwardedFor verifies X-Forwarded-For header parsing
-func TestClientIPFromRequest_XForwardedFor(t *testing.T) {
+func TestClientIPFromRequest_IgnoresXForwardedFor(t *testing.T) {
 	tests := []struct {
 		name       string
 		xForwarded string
-		wantIP     string
 	}{
-		{
-			name:       "single IP",
-			xForwarded: "192.168.1.1",
-			wantIP:     "192.168.1.1",
-		},
-		{
-			name:       "multiple IPs - first is client",
-			xForwarded: "10.0.0.1, 192.168.1.1, 172.16.0.1",
-			wantIP:     "10.0.0.1",
-		},
-		{
-			name:       "multiple IPs with spaces",
-			xForwarded: "  203.0.113.195  ,  70.41.3.18  ,  150.172.238.178  ",
-			wantIP:     "203.0.113.195",
-		},
-		{
-			name:       "IPv6 address",
-			xForwarded: "2001:db8::1",
-			wantIP:     "2001:db8::1",
-		},
+		{name: "single IP", xForwarded: "203.0.113.1"},
+		{name: "multiple IPs", xForwarded: "10.0.0.1, 192.168.1.1, 172.16.0.1"},
+		{name: "IPv6 address", xForwarded: "2001:db8::1"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.RemoteAddr = "10.42.0.7:54321"
 			r.Header.Set("X-Forwarded-For", tt.xForwarded)
 
-			got := ClientIPFromRequest(r)
-			if got != tt.wantIP {
+			if got := ClientIPFromRequest(r); got != "10.42.0.7" {
+				t.Errorf("ClientIPFromRequest() = %q, want RemoteAddr host %q", got, "10.42.0.7")
+			}
+		})
+	}
+}
+
+func TestClientIPFromRequest_CFConnectingIP(t *testing.T) {
+	tests := []struct {
+		name       string
+		cfIP       string
+		xForwarded string
+		wantIP     string
+	}{
+		{name: "IPv4", cfIP: "198.51.100.23", wantIP: "198.51.100.23"},
+		{name: "IPv6", cfIP: "2001:db8::42", wantIP: "2001:db8::42"},
+		{name: "surrounding spaces trimmed", cfIP: "  198.51.100.23  ", wantIP: "198.51.100.23"},
+		{name: "wins over X-Forwarded-For", cfIP: "198.51.100.23", xForwarded: "203.0.113.1", wantIP: "198.51.100.23"},
+		{name: "blank header falls back to RemoteAddr", cfIP: "   ", wantIP: "10.42.0.7"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.RemoteAddr = "10.42.0.7:54321"
+			r.Header.Set("CF-Connecting-IP", tt.cfIP)
+			if tt.xForwarded != "" {
+				r.Header.Set("X-Forwarded-For", tt.xForwarded)
+			}
+
+			if got := ClientIPFromRequest(r); got != tt.wantIP {
 				t.Errorf("ClientIPFromRequest() = %q, want %q", got, tt.wantIP)
 			}
 		})
@@ -265,25 +276,12 @@ func TestClientIPFromRequest_RemoteAddr(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
 			r.RemoteAddr = tt.remoteAddr
-			// No X-Forwarded-For header
 
 			got := ClientIPFromRequest(r)
 			if got != tt.wantIP {
 				t.Errorf("ClientIPFromRequest() = %q, want %q", got, tt.wantIP)
 			}
 		})
-	}
-}
-
-// TestClientIPFromRequest_XForwardedForPriority verifies X-Forwarded-For takes priority
-func TestClientIPFromRequest_XForwardedForPriority(t *testing.T) {
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.RemoteAddr = "127.0.0.1:8080"
-	r.Header.Set("X-Forwarded-For", "203.0.113.1")
-
-	got := ClientIPFromRequest(r)
-	if got != "203.0.113.1" {
-		t.Errorf("ClientIPFromRequest() = %q, want %q (X-Forwarded-For should take priority)", got, "203.0.113.1")
 	}
 }
 

@@ -30,24 +30,31 @@ func ExampleWriteJSON() {
 	// Body: {"message":"Server is healthy","status":"ok"}
 }
 
-// ExampleClientIPFromRequest demonstrates client IP extraction with proxy support.
+// ExampleClientIPFromRequest demonstrates client IP extraction behind Cloudflare.
 func ExampleClientIPFromRequest() {
 	// Example 1: Direct connection (no proxy)
 	req1 := httptest.NewRequest("GET", "/", nil)
 	req1.RemoteAddr = "192.168.1.100:54321"
 	fmt.Printf("Direct connection: %s\n", util.ClientIPFromRequest(req1))
 
-	// Example 2: Behind proxy with X-Forwarded-For header
+	// Example 2: Behind Cloudflare, which sets CF-Connecting-IP
 	req2 := httptest.NewRequest("GET", "/", nil)
-	req2.Header.Set("X-Forwarded-For", "203.0.113.42, 192.168.1.1")
+	req2.Header.Set("CF-Connecting-IP", "203.0.113.42")
 	req2.RemoteAddr = "192.168.1.1:54321"
-	fmt.Printf("Proxied connection: %s\n", util.ClientIPFromRequest(req2))
+	fmt.Printf("Via Cloudflare: %s\n", util.ClientIPFromRequest(req2))
 
-	// Example 3: Nil request handling
+	// Example 3: A forged X-Forwarded-For is ignored
+	req3 := httptest.NewRequest("GET", "/", nil)
+	req3.Header.Set("X-Forwarded-For", "203.0.113.99")
+	req3.RemoteAddr = "192.168.1.1:54321"
+	fmt.Printf("Forged X-Forwarded-For: %s\n", util.ClientIPFromRequest(req3))
+
+	// Example 4: Nil request handling
 	fmt.Printf("Nil request: %s\n", util.ClientIPFromRequest(nil))
 	// Output:
 	// Direct connection: 192.168.1.100
-	// Proxied connection: 203.0.113.42
+	// Via Cloudflare: 203.0.113.42
+	// Forged X-Forwarded-For: 192.168.1.1
 	// Nil request:
 }
 

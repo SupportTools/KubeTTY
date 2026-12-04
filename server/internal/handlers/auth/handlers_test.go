@@ -1006,9 +1006,14 @@ func TestTokenMetadataFromRequest(t *testing.T) {
 	if meta.UserAgent != "test-user-agent" {
 		t.Errorf("expected UserAgent 'test-user-agent', got %q", meta.UserAgent)
 	}
-	// ClientIP extraction may vary based on implementation
-	if meta.ClientIP == "" {
-		t.Error("expected ClientIP to be set")
+	if meta.ClientIP != "192.168.1.1" {
+		t.Errorf("expected ClientIP '192.168.1.1', got %q", meta.ClientIP)
+	}
+
+	req.Header.Set("CF-Connecting-IP", "198.51.100.23")
+	req.Header.Set("X-Forwarded-For", "203.0.113.1")
+	if got := TokenMetadataFromRequest(req).ClientIP; got != "198.51.100.23" {
+		t.Errorf("expected ClientIP from CF-Connecting-IP, got %q", got)
 	}
 }
 

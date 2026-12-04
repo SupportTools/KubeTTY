@@ -43,6 +43,7 @@ type Store interface {
 	GetByServiceName(ctx context.Context, serviceName string) (*Project, error)
 	List(ctx context.Context, filter ListFilter) ([]Project, error)
 	Update(ctx context.Context, id uuid.UUID, req UpdateProjectRequest) (*Project, error)
+	UpdateAndRestart(ctx context.Context, id uuid.UUID, req UpdateProjectRequest, message string) (*Project, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	HardDelete(ctx context.Context, id uuid.UUID) error
 
@@ -374,7 +375,27 @@ WHERE status = ANY($1)`
 }
 
 func (s *PGStore) Update(ctx context.Context, id uuid.UUID, req UpdateProjectRequest) (*Project, error) {
-	// Build dynamic UPDATE query
+	setClauses, args := updateSetClauses(req, id)
+	if len(setClauses) == 0 {
+		return s.Get(ctx, id)
+	}
+	return s.update(ctx, setClauses, args)
+}
+
+// UpdateAndRestart saves req and sets the project to updating in one
+// statement, so a failure leaves neither written.
+func (s *PGStore) UpdateAndRestart(ctx context.Context, id uuid.UUID, req UpdateProjectRequest, message string) (*Project, error) {
+	setClauses, args := updateSetClauses(req, id)
+	setClauses = append(setClauses,
+		fmt.Sprintf("status = $%d", len(args)+1),
+		fmt.Sprintf("status_message = $%d", len(args)+2))
+	args = append(args, StatusUpdating, nullIfEmpty(message))
+	return s.update(ctx, setClauses, args)
+}
+
+// updateSetClauses builds the SET clauses for the fields present in req.
+// args[0] is the project id, bound to $1.
+func updateSetClauses(req UpdateProjectRequest, id uuid.UUID) ([]string, []interface{}) {
 	setClauses := []string{}
 	args := []interface{}{id}
 	argN := 2
@@ -476,11 +497,10 @@ func (s *PGStore) Update(ctx context.Context, id uuid.UUID, req UpdateProjectReq
 		argN++
 	}
 
-	if len(setClauses) == 0 {
-		// No updates, just return current state
-		return s.Get(ctx, id)
-	}
+	return setClauses, args
+}
 
+func (s *PGStore) update(ctx context.Context, setClauses []string, args []interface{}) (*Project, error) {
 	query := fmt.Sprintf(`
 UPDATE kubetty_projects
 SET %s

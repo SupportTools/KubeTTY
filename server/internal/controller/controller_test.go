@@ -116,6 +116,18 @@ func (m *mockStore) Update(ctx context.Context, id uuid.UUID, req projects.Updat
 	return p, nil
 }
 
+func (m *mockStore) UpdateAndRestart(ctx context.Context, id uuid.UUID, req projects.UpdateProjectRequest, message string) (*projects.Project, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, ok := m.projects[id]
+	if !ok {
+		return nil, projects.ErrProjectNotFound
+	}
+	p.Status = projects.StatusUpdating
+	p.StatusMessage = message
+	return p, nil
+}
+
 func (m *mockStore) Delete(ctx context.Context, id uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

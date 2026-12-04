@@ -133,6 +133,22 @@ func (m *mockProjectStore) Update(ctx context.Context, id uuid.UUID, req project
 	return p, nil
 }
 
+// UpdateAndRestart models one statement: a failing status write saves nothing.
+func (m *mockProjectStore) UpdateAndRestart(ctx context.Context, id uuid.UUID, req projects.UpdateProjectRequest, message string) (*projects.Project, error) {
+	m.calledStatus = projects.StatusUpdating
+	m.calledMessage = message
+	if m.setStatusErr != nil {
+		return nil, m.setStatusErr
+	}
+	p, err := m.Update(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	p.Status = projects.StatusUpdating
+	p.StatusMessage = message
+	return p, nil
+}
+
 func (m *mockProjectStore) Delete(ctx context.Context, id uuid.UUID) error {
 	if m.deleteErr != nil {
 		return m.deleteErr

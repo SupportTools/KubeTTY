@@ -324,7 +324,19 @@ func (h *ProjectHandlers) UpdateProject(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	project, err := h.store.Update(ctx, projectID, req)
+	// The image tag or any resource field rolls the pod. Requests count too: a
+	// requests-only edit in "now" mode used to save without a rollout, leaving
+	// the pod on the old requests until some unrelated restart
+	// (cluster-services-1024).
+	restartNow := !deferred && (req.ImageTag != nil || req.CPURequest != nil || req.CPULimit != nil ||
+		req.MemoryRequest != nil || req.MemoryLimit != nil || req.StorageSize != nil)
+
+	var project *projects.Project
+	if restartNow {
+		project, err = h.store.UpdateAndRestart(ctx, projectID, req, "Applying configuration changes")
+	} else {
+		project, err = h.store.Update(ctx, projectID, req)
+	}
 	if err != nil {
 		if errors.Is(err, projects.ErrProjectNotFound) {
 			_ = apierrors.WriteError(w, apierrors.NotFound("project not found", ""))
@@ -335,29 +347,17 @@ func (h *ProjectHandlers) UpdateProject(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	switch {
-	case deferred:
-		// Do not set status=updating: the running pod is left alone. Refresh
-		// the drift record now so the admin UI shows the pending changes
-		// without waiting for the periodic check. CheckProjectDrift only reads
-		// the Deployment; it never rolls the pod.
-		if h.controller != nil && project.Status == projects.StatusRunning {
-			changes, err := h.controller.CheckProjectDrift(ctx, project)
-			if err != nil {
-				log.WithError(err).WithField("project", project.Name).
-					Warn("admin/projects: drift check after deferred update failed; the periodic check will retry")
-			} else {
-				project.PendingChanges = changes
-			}
-		}
-	case req.ImageTag != nil || req.CPURequest != nil || req.CPULimit != nil ||
-		req.MemoryRequest != nil || req.MemoryLimit != nil || req.StorageSize != nil:
-		// If the image tag or any resource field is in the request, trigger an
-		// update (rolls the pod). Requests count too: a requests-only edit in
-		// "now" mode used to save without a rollout, leaving the pod on the old
-		// requests until some unrelated restart (cluster-services-1024).
-		if err := h.store.SetStatus(ctx, projectID, projects.StatusUpdating, "Applying configuration changes"); err != nil {
-			log.WithError(err).Warn("admin/projects: failed to set updating status")
+	// Do not set status=updating: the running pod is left alone. Refresh the
+	// drift record now so the admin UI shows the pending changes without
+	// waiting for the periodic check. CheckProjectDrift only reads the
+	// Deployment; it never rolls the pod.
+	if deferred && h.controller != nil && project.Status == projects.StatusRunning {
+		changes, err := h.controller.CheckProjectDrift(ctx, project)
+		if err != nil {
+			log.WithError(err).WithField("project", project.Name).
+				Warn("admin/projects: drift check after deferred update failed; the periodic check will retry")
+		} else {
+			project.PendingChanges = changes
 		}
 	}
 

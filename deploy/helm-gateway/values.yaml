@@ -123,6 +123,20 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "60"
 
+# CiliumNetworkPolicy that admits ingress to the gateway pods only from the
+# sources below. Before enabling it in values.dev.yaml or values.prd.yaml, grant
+# ciliumnetworkpolicies to kubetty-ci-deployer (cluster-services kubetty-rbac.yaml)
+# and add the kind to the allowlist in .github/workflows/pipeline.yml.
+networkPolicy:
+  enabled: false
+  # ingress-nginx runs with hostNetwork, so Cilium sees it as a node, not as a kube-system pod.
+  fromEntities:
+    - host
+    - remote-node
+  # Namespaces whose pods may connect, such as Prometheus.
+  fromNamespaces:
+    - monitoring
+
 # ServiceAccount
 serviceAccount:
   create: true

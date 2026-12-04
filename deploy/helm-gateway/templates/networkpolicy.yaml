@@ -1,0 +1,14 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gateway-ingress
+  labels:
+    {{- include "kubetty-gateway.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "kubetty-gateway.selectorLabels" . | nindent 6 }}
+  ingress:
+    {{- include "kubetty-gateway.networkPolicyIngress" . | trim | nindent 4 }}
+{{- end }}

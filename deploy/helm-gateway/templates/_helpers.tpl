@@ -46,3 +46,21 @@ surface later as ImagePullBackOff.
 {{- printf "%s:%s" $repository ($tag | toString) -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Ingress rules admitting networkPolicy.fromEntities and networkPolicy.fromNamespaces.
+Shared so other Deployments in this chart get the same callers.
+*/}}
+{{- define "kubetty-gateway.networkPolicyIngress" -}}
+{{- with .Values.networkPolicy.fromEntities }}
+- fromEntities:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
+{{- with .Values.networkPolicy.fromNamespaces }}
+- fromEndpoints:
+    {{- range . }}
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: {{ . | quote }}
+    {{- end }}
+{{- end }}
+{{- end -}}

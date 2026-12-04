@@ -436,6 +436,9 @@ jobs:
       - name: Test gateway image references
         run: bash .github/scripts/test-helm-image-ref.sh
 
+      - name: Test gateway network policy
+        run: bash .github/scripts/test-helm-networkpolicy.sh
+
       # The CI smoke user is a DEV-only identity: prod must not render it, and dev must, or the smoke gate fails.
       - name: Smoke user is dev-only
         run: |

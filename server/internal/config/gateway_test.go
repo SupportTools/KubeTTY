@@ -257,6 +257,7 @@ func TestLoadGatewayConfig(t *testing.T) {
 				"AUTH_GITHUB_ALLOW":         "org:SupportTools,user:octo",
 				"AUTH_BREAKGLASS_USER":      "breakglass",
 				"AUTH_RESTRICTED_USERS":     "kubetty-smoke:test-project",
+				"CLOUDFLARE_EDGE_SECRET":    "  edge-value \n",
 			},
 			wantErr: false,
 			validate: func(t *testing.T, cfg GatewayConfig) {
@@ -265,6 +266,9 @@ func TestLoadGatewayConfig(t *testing.T) {
 				}
 				if cfg.BreakGlassUser != "breakglass" || cfg.RestrictedUsers != "kubetty-smoke:test-project" || cfg.GitHubAllow != "org:SupportTools,user:octo" {
 					t.Errorf("got %+v", cfg)
+				}
+				if cfg.EdgeSecret != "edge-value" {
+					t.Errorf("EdgeSecret = %q, want trimmed %q", cfg.EdgeSecret, "edge-value")
 				}
 			},
 		},

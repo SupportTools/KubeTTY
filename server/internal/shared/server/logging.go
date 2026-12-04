@@ -8,6 +8,8 @@ import (
 	"time"
 
 	log "github.com/sirupsen/logrus"
+
+	"github.com/supporttools/KubeTTY/server/internal/shared/util"
 )
 
 // loggingResponseWriter wraps http.ResponseWriter to capture the status code.
@@ -71,9 +73,10 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 		start := time.Now()
 
 		log.WithFields(log.Fields{
-			"method": r.Method,
-			"path":   r.URL.Path,
-			"remote": r.RemoteAddr,
+			"method":    r.Method,
+			"path":      r.URL.Path,
+			"remote":    r.RemoteAddr,
+			"client_ip": util.ClientIPFromRequest(r),
 		}).Debug("Request received")
 
 		// Wrap the ResponseWriter to capture status code

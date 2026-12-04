@@ -540,7 +540,8 @@ func main() {
 	go sharedserver.GracefulShutdown(httpSrv)
 
 	log.WithFields(log.Fields{
-		"port": cfg.Port,
+		"port":            cfg.Port,
+		"edge_secret_set": cfg.EdgeSecret != "",
 	}).Info("gateway/main: KubeTTY Gateway listening")
 	if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.WithFields(log.Fields{
@@ -720,6 +721,7 @@ func (s *server) routes(settingsStore settings.Store) http.Handler {
 	// Apply middlewares: auth warning (adds X-Auth-Warning header when auth disabled), then logging
 	handler := sharedserver.AuthWarningMiddleware(s.cfg.AuthMode)(mux)
 	handler = sharedserver.LoggingMiddleware(handler)
+	handler = sharedserver.EdgeSecretMiddleware(s.cfg.EdgeSecret)(handler)
 	return handler
 }
 

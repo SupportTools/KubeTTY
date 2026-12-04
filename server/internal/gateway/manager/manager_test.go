@@ -13,17 +13,19 @@ import (
 	"github.com/supporttools/KubeTTY/server/internal/gateway/metrics"
 	"github.com/supporttools/KubeTTY/server/internal/gateway/relay"
 	"github.com/supporttools/KubeTTY/server/internal/gateway/tabs"
+	"github.com/supporttools/KubeTTY/server/internal/projects"
 )
 
 type fakeStore struct {
 	createCalled bool
+	createErr    error
 	allTabs      []tabs.Tab
 	tabCounts    map[string]int // Maps "clientID:projectID" to count
 }
 
 func (f *fakeStore) Create(ctx context.Context, tab tabs.Tab) error {
 	f.createCalled = true
-	return nil
+	return f.createErr
 }
 
 func (f *fakeStore) UpdateStatus(context.Context, string, tabs.Status, *string, *string) error {
@@ -103,6 +105,23 @@ func TestCreateTab(t *testing.T) {
 	}
 	if !store.createCalled {
 		t.Fatalf("expected store.Create to be called")
+	}
+}
+
+func TestCreateTab_RefusedWhileRestartingFreesSlot(t *testing.T) {
+	p := gatewayconfig.Project{ID: "proj", Namespace: "ns", Service: "svc", Port: 8080}
+	p.Limits.MaxTabsPerClient = 1
+	store := &fakeStore{createErr: fmt.Errorf("create tab: %w", projects.ErrProjectRestarting)}
+	mgr := New(gatewayconfig.Catalog{Projects: []gatewayconfig.Project{p}}, store, 2*time.Hour)
+
+	_, err := mgr.CreateTab(context.Background(), "proj", "client1")
+	if !errors.Is(err, projects.ErrProjectRestarting) {
+		t.Fatalf("CreateTab error = %v, want ErrProjectRestarting", err)
+	}
+
+	store.createErr = nil
+	if _, err := mgr.CreateTab(context.Background(), "proj", "client1"); err != nil {
+		t.Fatalf("retry after the refusal: %v", err)
 	}
 }
 

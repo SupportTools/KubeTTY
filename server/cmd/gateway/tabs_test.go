@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 
 	gatewayconfig "github.com/supporttools/KubeTTY/server/internal/gateway/config"
 	"github.com/supporttools/KubeTTY/server/internal/gateway/tabs"
+	"github.com/supporttools/KubeTTY/server/internal/projects"
 )
 
 const testClientCookie = "test-client"
@@ -127,6 +129,14 @@ func TestHandleTabs_CreateValidation(t *testing.T) {
 				require.Equal(t, http.StatusCreated, rec.Code)
 			},
 			wantStatus: http.StatusTooManyRequests, wantMessage: "maximum tabs total exceeded",
+		},
+		{
+			name: "project restarting",
+			body: `{"projectId":"limited"}`,
+			setup: func(env *testEnv) {
+				env.store.createErr = fmt.Errorf("create tab: %w", projects.ErrProjectRestarting)
+			},
+			wantStatus: http.StatusServiceUnavailable, wantMessage: "project restarting, try again",
 		},
 		{
 			name: "store create failure",

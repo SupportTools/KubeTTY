@@ -20,6 +20,7 @@ type Pool interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Begin(ctx context.Context) (pgx.Tx, error)
 	Close()
 }
 
@@ -57,7 +58,8 @@ type Store interface {
 	SetPendingChanges(ctx context.Context, id uuid.UUID, changes []PendingChange) error
 
 	// AutoFollowImage moves an idle project from fromTag to toTag and sets it
-	// to updating, in one conditional UPDATE (cluster-services-1376). It only
+	// to updating, in one conditional UPDATE under the project lock
+	// (cluster-services-1376). It only
 	// applies while the project is running, unpaused, opted in, still on
 	// fromTag, has had no activity since idleBefore, and has no open gateway
 	// tab. It reports whether the row changed; false means one of those
@@ -626,17 +628,9 @@ WHERE id = $1 AND deleted_at IS NULL`
 }
 
 // autoFollowImageStmt is the whole safety check for an automatic image
-// upgrade, evaluated atomically by Postgres. gateway_tabs.project_id holds the
-// project name (the gateway catalog ID). A tab that is connecting, connected
-// or reconnecting counts as an active session: the gateway keeps it until the
-// user closes it or TAB_IDLE_TIMEOUT expires, so an attached but quiet user
-// still blocks the upgrade.
-//
-// last_activity is a TIMESTAMP without time zone (migration 0010), written as
-// NOW() in the session time zone. Both sides are cast to timestamptz so the
-// cutoff compares instants; without the casts pgx sends the Go time's local
-// wall clock and the comparison is off by the gateway's UTC offset.
-const autoFollowImageStmt = `
+// upgrade. It runs under the project lock, after the lock is granted, so it
+// sees every tab row admitted before it.
+var autoFollowImageStmt = `
 UPDATE kubetty_projects p
 SET image_tag = $3, status = 'updating', status_message = $4
 WHERE p.id = $1
@@ -645,20 +639,20 @@ WHERE p.id = $1
   AND p.status = 'running'
   AND p.paused = FALSE
   AND p.image_auto_follow = TRUE
-  AND (p.last_activity IS NULL OR p.last_activity::timestamptz < $5::timestamptz)
-  AND NOT EXISTS (
-    SELECT 1 FROM gateway_tabs t
-    WHERE t.project_id = p.name
-      AND t.status IN ('connecting', 'connected', 'reconnecting')
-  )`
+  AND ` + idleSQL("$5")
 
 func (s *PGStore) AutoFollowImage(ctx context.Context, id uuid.UUID, fromTag, toTag string, idleBefore time.Time) (bool, error) {
-	tag, err := s.pool.Exec(ctx, autoFollowImageStmt, id, fromTag, toTag,
-		"Auto-upgrading to "+toTag, idleBefore)
-	if err != nil {
-		return false, fmt.Errorf("auto-follow image: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
+	var changed bool
+	err := s.withProjectLock(ctx, id, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, autoFollowImageStmt, id, fromTag, toTag,
+			"Auto-upgrading to "+toTag, idleBefore)
+		if err != nil {
+			return fmt.Errorf("auto-follow image: %w", err)
+		}
+		changed = tag.RowsAffected() == 1
+		return nil
+	})
+	return changed, err
 }
 
 func scanProject(row pgx.Row) (*Project, error) {

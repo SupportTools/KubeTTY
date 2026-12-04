@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/supporttools/KubeTTY/server/internal/projects"
 )
 
 // PGXStore implements Store backed by CNPG via pgxpool.
@@ -20,7 +22,8 @@ func NewPGXStore(pool *pgxpool.Pool) *PGXStore {
 	return &PGXStore{pool: pool}
 }
 
-// Create inserts a new tab row.
+// Create inserts a new tab row under the project lock. It returns
+// projects.ErrProjectRestarting while the project is updating.
 func (s *PGXStore) Create(ctx context.Context, tab Tab) error {
 	const stmt = `
 INSERT INTO gateway_tabs (tab_id, project_id, client_id, status, position, created_at, updated_at, last_error, downstream_uri)
@@ -42,7 +45,14 @@ ON CONFLICT (tab_id) DO UPDATE SET
 	if !tab.UpdatedAt.IsZero() {
 		updatedAt = tab.UpdatedAt
 	}
-	if _, err := s.pool.Exec(ctx, stmt, tab.TabID, tab.ProjectID, tab.ClientID, tab.Status, tab.Position, createdAt, updatedAt, tab.LastError, tab.DownstreamURI); err != nil {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := projects.AdmitSession(ctx, tx, tab.ProjectID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, stmt, tab.TabID, tab.ProjectID, tab.ClientID, tab.Status, tab.Position, createdAt, updatedAt, tab.LastError, tab.DownstreamURI)
+		return err
+	})
+	if err != nil {
 		return fmt.Errorf("create tab: %w", err)
 	}
 	return nil

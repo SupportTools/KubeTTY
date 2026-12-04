@@ -1131,6 +1131,10 @@ func (s *server) handleTabs(w http.ResponseWriter, r *http.Request) {
 				apierrors.WriteError(w, apierrors.NotFound("project not found", ""))
 				return
 			}
+			if errors.Is(err, projects.ErrProjectRestarting) {
+				apierrors.WriteError(w, apierrors.ServiceUnavailable(projects.ErrProjectRestarting.Error(), ""))
+				return
+			}
 			// Check if error is due to tab limit exceeded
 			var limitErr *manager.TabLimitExceededError
 			if errors.As(err, &limitErr) {

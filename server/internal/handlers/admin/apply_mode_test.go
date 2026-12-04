@@ -3,6 +3,7 @@ package admin
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -297,5 +298,34 @@ func TestUpdateProject_PatchAlias(t *testing.T) {
 				t.Errorf("DB row not updated: cpuLimit=%s", p.CPULimit)
 			}
 		})
+	}
+}
+
+func TestUpdateProject_RestartNowStatusWriteFailureSavesNothing(t *testing.T) {
+	store := newMockProjectStore()
+	p := runningProject()
+	store.projects[p.ID] = p
+	h := NewProjectHandlers(store, nil, "v1.0.0")
+
+	store.setStatusErr = errors.New("status write failed")
+	rec := putProject(t, h, p.ID, map[string]any{"cpuLimit": "2"})
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500, body %s", rec.Code, rec.Body.String())
+	}
+	if p.CPULimit != "500m" || p.Status != projects.StatusRunning {
+		t.Fatalf("after a failed status write: cpuLimit %q, status %q; want nothing saved", p.CPULimit, p.Status)
+	}
+
+	store.setStatusErr = nil
+	rec = putProject(t, h, p.ID, map[string]any{"cpuLimit": "2"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("retry status = %d, body %s", rec.Code, rec.Body.String())
+	}
+	var got projects.Project
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.CPULimit != "2" || got.Status != projects.StatusUpdating {
+		t.Fatalf("retry response: cpuLimit %q, status %q; want 2, updating", got.CPULimit, got.Status)
 	}
 }

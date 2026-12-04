@@ -304,6 +304,19 @@ func (m *MockStore) Update(ctx context.Context, id uuid.UUID, req UpdateProjectR
 	return project, nil
 }
 
+// UpdateAndRestart applies req and sets the project to updating, or neither.
+func (m *MockStore) UpdateAndRestart(ctx context.Context, id uuid.UUID, req UpdateProjectRequest, message string) (*Project, error) {
+	project, err := m.Update(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	project.Status = StatusUpdating
+	project.StatusMessage = message
+	return project, nil
+}
+
 // Delete soft-deletes a project.
 func (m *MockStore) Delete(ctx context.Context, id uuid.UUID) error {
 	m.mu.Lock()

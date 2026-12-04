@@ -1,11 +1,11 @@
 // Package util provides common HTTP utility functions for KubeTTY server components.
 //
 // This package offers standardized helpers for JSON response writing, client IP extraction
-// with proxy support, and WebSocket scheme detection based on TLS configuration.
+// from Cloudflare's CF-Connecting-IP header, and WebSocket scheme detection based on TLS configuration.
 //
 // Key features:
 //   - Safe JSON encoding with atomic header/body writes
-//   - X-Forwarded-For header parsing for proxied requests
+//   - Client IP from CF-Connecting-IP, else RemoteAddr
 //   - Automatic ws/wss scheme selection based on TLS
 //
 // These utilities are shared across gateway, project, and handler packages to ensure
@@ -59,23 +59,14 @@ func bodyAllowedForStatus(status int) bool {
 	return true
 }
 
-// ClientIPFromRequest extracts the client IP address from an HTTP request.
-// It first checks the X-Forwarded-For header (for proxied requests),
-// then falls back to RemoteAddr. Returns empty string for nil requests.
+// ClientIPFromRequest returns CF-Connecting-IP when set, else the RemoteAddr host; it ignores the client-controlled X-Forwarded-For.
 func ClientIPFromRequest(r *http.Request) string {
 	if r == nil {
 		return ""
 	}
-
-	// Check X-Forwarded-For header (proxy support)
-	if xf := r.Header.Get("X-Forwarded-For"); xf != "" {
-		parts := strings.Split(xf, ",")
-		if len(parts) > 0 {
-			return strings.TrimSpace(parts[0])
-		}
+	if ip := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); ip != "" {
+		return ip
 	}
-
-	// Fall back to RemoteAddr
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil {
 		return host

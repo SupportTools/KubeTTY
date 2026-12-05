@@ -94,6 +94,7 @@ build-server-local: build-web-local
 	mkdir -p bin
 	cd server && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o ../bin/kubetty-gateway ./cmd/gateway
 	cd server && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o ../bin/kubetty-project ./cmd/project
+	cd server && CGO_ENABLED=0 go build -o ../bin/kubetty ./cmd/kubetty
 	@echo -e "$(GREEN)==> Server binaries built in bin/$(NC)"
 
 ## build-all-local: Build all components locally

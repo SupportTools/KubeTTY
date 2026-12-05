@@ -155,6 +155,16 @@ func main() {
 	if err != nil {
 		log.WithFields(log.Fields{"error": err.Error()}).Fatal("gateway/main: invalid AUTH_RESTRICTED_USERS")
 	}
+	cliAllow, err := handlers_auth.ParseCLIAllowlist(cfg.CLIAllow)
+	if err != nil {
+		log.WithFields(log.Fields{"error": err.Error()}).Fatal("gateway/main: invalid AUTH_CLI_ALLOW")
+	}
+	var deviceFlow *auth.DeviceFlow
+	if authStore != nil && cliAllow.Enabled() {
+		deviceFlow = auth.NewDeviceFlow(authStore, auth.DefaultDeviceFlowConfig())
+		go deviceFlow.RunCleanup(ctx, time.Hour)
+		log.Info("gateway/main: CLI device login enabled")
+	}
 	var (
 		githubSignIn *handlers_auth.GitHubSignIn
 		githubAuthz  *ghauth.Authorizer
@@ -521,6 +531,8 @@ func main() {
 		tabStore:    tabStore,
 		tabSubs:     make(map[string]map[chan []byte]struct{}),
 		shutdownCtx: ctx, // For graceful shutdown signaling to WebSocket handlers
+		cliAllow:    cliAllow,
+		deviceFlow:  deviceFlow,
 	}
 	if srv.tabManager != nil {
 		srv.tabManager.SetStatusCallback(srv.handleTabStatusUpdate)
@@ -684,6 +696,8 @@ func (s *server) routes(settingsStore settings.Store) http.Handler {
 		mux.HandleFunc("GET /api/admin/settings/{category}/{key}/history", settingsHandlers.GetSettingHistory)
 	}
 
+	s.deviceRoutes(mux, authenticate, restrict)
+
 	if s.authEnabled() {
 		mux.Handle("/api/auth/login", handlers_auth.NewAuthLoginHandler(s.cfg, s.authMgr, s.authStore))
 		mux.Handle("/api/auth/refresh", handlers_auth.NewAuthRefreshHandler(s.cfg, s.authMgr))
@@ -725,6 +739,23 @@ func (s *server) routes(settingsStore settings.Store) http.Handler {
 	return handler
 }
 
+// deviceRoutes registers the CLI device login; every /api/device/ path is 404 while it is off.
+// The user routes check the CLI allowlist before RestrictUsers, so users outside it get 404.
+func (s *server) deviceRoutes(mux *http.ServeMux, authenticate, restrict func(http.Handler) http.Handler) {
+	mux.HandleFunc("/api/device/", func(w http.ResponseWriter, r *http.Request) { handlers_auth.WriteNotFound(w) })
+	if s.deviceFlow == nil || !s.authEnabled() {
+		return
+	}
+	h := &handlers_auth.DeviceHandlers{Flow: s.deviceFlow, Users: s.authStore}
+	cliOnly := handlers_auth.RequireCLIAccess(s.cliAllow, s.restrictedUsers)
+	cliUser := func(next http.HandlerFunc) http.Handler { return authenticate(cliOnly(restrict(next))) }
+	mux.HandleFunc("POST /api/device/code", h.Code)
+	mux.HandleFunc("POST /api/device/token", h.Token)
+	mux.Handle("POST /api/device/lookup", cliUser(h.Lookup))
+	mux.Handle("POST /api/device/approve", cliUser(h.Approve))
+	mux.Handle("POST /api/device/deny", cliUser(h.Deny))
+}
+
 type server struct {
 	cfg         config.GatewayConfig
 	store       sessions.Store
@@ -746,6 +777,9 @@ type server struct {
 	tabSubsMu       sync.Mutex
 	tabSubs         map[string]map[chan []byte]struct{}
 	shutdownCtx     context.Context // Context cancelled on graceful shutdown
+	cliAllow        handlers_auth.CLIAllowlist
+	// deviceFlow is nil unless AUTH_CLI_ALLOW turns CLI device login on.
+	deviceFlow *auth.DeviceFlow
 }
 
 type contextKey string

@@ -16,6 +16,8 @@ env:
   LOG_LEVEL: debug
   # Use semantic version for recommended upgrades (not floating tags like "dev")
   RECOMMENDED_IMAGE_TAG: "v0.8.0"
+  # CLI device login: admins plus the CI smoke user. Unset in prd, which keeps /api/device/* at 404.
+  AUTH_CLI_ALLOW: "admins,kubetty-smoke"
 
 # Authentication - GitHub App sign-in (TaskForge 26815). The App's client secret
 # and private key come from Vault secret/kubetty/github-app through ESO

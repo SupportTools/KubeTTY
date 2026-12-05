@@ -43,6 +43,7 @@ type GatewayConfig struct {
 	GitHubCacheTTL     time.Duration // AUTH_GITHUB_CACHE_TTL
 	BreakGlassUser     string        // AUTH_BREAKGLASS_USER, the local admin account
 	RestrictedUsers    string        // AUTH_RESTRICTED_USERS, comma-separated <username>:<project>
+	CLIAllow           string        // AUTH_CLI_ALLOW, who may use CLI device login; empty turns it off
 	EdgeSecret         string        // CLOUDFLARE_EDGE_SECRET; when set, CF-Connecting-IP is trusted only with it
 	// Metrics collection configuration
 	MetricsEnabled  bool          // Enable tab resource metrics collection (default: true)
@@ -145,6 +146,7 @@ func LoadGatewayConfig() (GatewayConfig, error) {
 		GitHubCacheTTL:     sharedconfig.GetEnvDuration("AUTH_GITHUB_CACHE_TTL", time.Minute),
 		BreakGlassUser:     strings.TrimSpace(os.Getenv("AUTH_BREAKGLASS_USER")),
 		RestrictedUsers:    os.Getenv("AUTH_RESTRICTED_USERS"),
+		CLIAllow:           os.Getenv("AUTH_CLI_ALLOW"),
 		EdgeSecret:         strings.TrimSpace(os.Getenv("CLOUDFLARE_EDGE_SECRET")),
 		MetricsEnabled:     sharedconfig.GetEnvBool("METRICS_ENABLED", true),
 		MetricsInterval:    sharedconfig.GetEnvDuration("METRICS_INTERVAL", 15*time.Second),

@@ -21,7 +21,7 @@ type login struct {
 type session struct {
 	login
 	client *cliapi.Client
-	token  *cliapi.TokenResponse
+	token  *cliapi.RefreshResponse
 }
 
 func (a *app) loadLogin() (*login, error) {

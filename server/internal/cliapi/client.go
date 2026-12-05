@@ -95,19 +95,17 @@ func (c *Client) StartDeviceLogin(ctx context.Context, req DeviceCodeRequest) (*
 	return &out, nil
 }
 
-func (c *Client) PollDeviceToken(ctx context.Context, deviceCode string) (*TokenResponse, error) {
-	var out TokenResponse
-	req := TokenRequest{GrantType: GrantDeviceCode, DeviceCode: deviceCode}
-	if err := c.do(ctx, http.MethodPost, PathDeviceToken, nil, "", req, &out); err != nil {
+func (c *Client) PollDeviceToken(ctx context.Context, deviceCode string) (*DeviceTokenResponse, error) {
+	var out DeviceTokenResponse
+	if err := c.do(ctx, http.MethodPost, PathDeviceToken, nil, "", DeviceTokenRequest{DeviceCode: deviceCode}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (c *Client) RefreshAccess(ctx context.Context, deviceToken string) (*TokenResponse, error) {
-	var out TokenResponse
-	req := TokenRequest{GrantType: GrantRefreshToken, DeviceToken: deviceToken}
-	if err := c.do(ctx, http.MethodPost, PathDeviceToken, nil, "", req, &out); err != nil {
+func (c *Client) RefreshAccess(ctx context.Context, deviceToken string) (*RefreshResponse, error) {
+	var out RefreshResponse
+	if err := c.do(ctx, http.MethodPost, PathDeviceRefresh, nil, "", RefreshRequest{DeviceToken: deviceToken}, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -220,6 +218,9 @@ func decodeError(resp *http.Response) error {
 	var body ErrorBody
 	if json.Unmarshal(raw, &body) == nil {
 		apiErr.Code, apiErr.Message = body.Error, body.Message
+		if apiErr.Message == "" {
+			apiErr.Message = body.ErrorDescription
+		}
 	} else if text := strings.TrimSpace(string(raw)); len(text) <= 200 {
 		apiErr.Message = text
 	}

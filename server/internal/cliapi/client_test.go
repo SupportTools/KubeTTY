@@ -51,7 +51,7 @@ func TestErrorsDecodeBothBodyShapes(t *testing.T) {
 	}{
 		{"shared errors", 404, nil, `{"status":404,"error":"not_found","message":"project not found"}`, Error{Status: 404, Code: "not_found", Message: "project not found"}, "project not found (HTTP 404)"},
 		{"auth middleware", 401, nil, `{"error":"authentication required"}`, Error{Status: 401, Code: "authentication required"}, "authentication required (HTTP 401)"},
-		{"rate limit", 429, map[string]string{"Retry-After": "30"}, `{"error":"rate_limited","message":"too many requests"}`, Error{Status: 429, Code: "rate_limited", Message: "too many requests", RetryAfter: 30 * time.Second}, "too many requests (HTTP 429)"},
+		{"device api", 429, map[string]string{"Retry-After": "30"}, `{"error":"rate_limited","error_description":"too many requests"}`, Error{Status: 429, Code: "rate_limited", Message: "too many requests", RetryAfter: 30 * time.Second}, "too many requests (HTTP 429)"},
 		{"plain text", 502, nil, "Bad Gateway", Error{Status: 502, Message: "Bad Gateway"}, "Bad Gateway (HTTP 502)"},
 		{"empty", 500, nil, "", Error{Status: 500}, "Internal Server Error (HTTP 500)"},
 	} {
@@ -79,7 +79,7 @@ func TestRequestsCarryTokenAndUserAgent(t *testing.T) {
 	var got *http.Request
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		got = r
-		_, _ = w.Write([]byte(`{"project":"alpha","hostKeys":["ssh-ed25519 AAAA"]}`))
+		_, _ = w.Write([]byte(`{"project":"alpha","host_keys":["ssh-ed25519 AAAA"]}`))
 	})
 
 	resp, err := c.HostKeys(context.Background(), "access-1", "alpha")

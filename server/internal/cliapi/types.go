@@ -4,17 +4,13 @@ package cliapi
 import "time"
 
 const (
-	PathDeviceCode  = "/api/device/code"
-	PathDeviceToken = "/api/device/token"
-	PathSSHCert     = "/api/ssh/cert"
-	PathSSHCA       = "/api/ssh/ca"
-	PathSSH         = "/ssh"
-	PathProjects    = "/api/projects"
-)
-
-const (
-	GrantDeviceCode   = "device_code"
-	GrantRefreshToken = "refresh_token"
+	PathDeviceCode    = "/api/device/code"
+	PathDeviceToken   = "/api/device/token"
+	PathDeviceRefresh = "/api/device/refresh"
+	PathSSHCert       = "/api/ssh/cert"
+	PathSSHCA         = "/api/ssh/ca"
+	PathSSH           = "/ssh"
+	PathProjects      = "/api/projects"
 )
 
 const (
@@ -31,50 +27,52 @@ const (
 )
 
 type DeviceCodeRequest struct {
-	ClientName string `json:"clientName"`
-	OS         string `json:"os"`
-	Arch       string `json:"arch"`
-	CLIVersion string `json:"cliVersion"`
+	ClientName    string `json:"client_name"`
+	ClientOS      string `json:"client_os"`
+	ClientVersion string `json:"client_version"`
 }
 
 type DeviceCodeResponse struct {
-	DeviceCode      string `json:"deviceCode"`
-	UserCode        string `json:"userCode"`
-	VerificationURI string `json:"verificationUri"`
-	ExpiresIn       int    `json:"expiresIn"`
+	DeviceCode      string `json:"device_code"`
+	UserCode        string `json:"user_code"`
+	VerificationURI string `json:"verification_uri"`
+	ExpiresIn       int    `json:"expires_in"`
 	Interval        int    `json:"interval"`
 }
 
-// TokenRequest polls a device code (GrantDeviceCode) or trades a device token for an access token (GrantRefreshToken).
-type TokenRequest struct {
-	GrantType   string `json:"grantType"`
-	DeviceCode  string `json:"deviceCode,omitempty"`
-	DeviceToken string `json:"deviceToken,omitempty"`
+type DeviceTokenRequest struct {
+	DeviceCode string `json:"device_code"`
 }
 
-// TokenResponse carries DeviceToken only on the device code grant.
-type TokenResponse struct {
-	DeviceToken     string    `json:"deviceToken,omitempty"`
-	AccessToken     string    `json:"accessToken"`
-	AccessExpiresAt time.Time `json:"accessExpiresAt"`
-	DeviceExpiresAt time.Time `json:"deviceExpiresAt"`
-	User            User      `json:"user"`
-	Device          Device    `json:"device"`
+// DeviceTokenResponse is sent once, when the user approves the code.
+type DeviceTokenResponse struct {
+	DeviceToken string    `json:"device_token"`
+	DeviceID    string    `json:"device_id"`
+	DeviceName  string    `json:"device_name"`
+	ExpiresAt   time.Time `json:"expires_at"`
+	User        User      `json:"user"`
 }
 
 type User struct {
 	Username    string `json:"username"`
-	GitHubLogin string `json:"githubLogin,omitempty"`
+	GitHubLogin string `json:"github_login,omitempty"`
 }
 
-type Device struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+type RefreshRequest struct {
+	DeviceToken string `json:"device_token"`
+}
+
+type RefreshResponse struct {
+	AccessToken     string    `json:"access_token"`
+	AccessExpiresAt time.Time `json:"access_expires_at"`
+	DeviceID        string    `json:"device_id"`
+	DeviceName      string    `json:"device_name"`
+	ExpiresAt       time.Time `json:"expires_at"`
 }
 
 type CertRequest struct {
 	Project   string `json:"project"`
-	PublicKey string `json:"publicKey"`
+	PublicKey string `json:"public_key"`
 	Client    string `json:"client"`
 }
 
@@ -84,8 +82,8 @@ type CertResponse struct {
 
 type HostKeysResponse struct {
 	Project    string   `json:"project"`
-	HostKeys   []string `json:"hostKeys"`
-	UserCAKeys []string `json:"userCAKeys"`
+	HostKeys   []string `json:"host_keys"`
+	UserCAKeys []string `json:"user_ca_keys"`
 }
 
 type Project struct {
@@ -98,8 +96,9 @@ type ProjectsResponse struct {
 	Projects []Project `json:"projects"`
 }
 
-// ErrorBody matches both shared/errors.ErrorResponse and the auth middleware's {"error": "..."}.
+// ErrorBody reads shared/errors.ErrorResponse, the device API's RFC 8628 errors and the auth middleware's {"error": "..."}.
 type ErrorBody struct {
-	Error   string `json:"error"`
-	Message string `json:"message,omitempty"`
+	Error            string `json:"error"`
+	Message          string `json:"message,omitempty"`
+	ErrorDescription string `json:"error_description,omitempty"`
 }

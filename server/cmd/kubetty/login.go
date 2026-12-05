@@ -45,10 +45,9 @@ func cmdLogin(ctx context.Context, a *app, args []string) error {
 
 	client := a.newClient(server)
 	code, err := client.StartDeviceLogin(ctx, cliapi.DeviceCodeRequest{
-		ClientName: a.clientName(),
-		OS:         runtime.GOOS,
-		Arch:       runtime.GOARCH,
-		CLIVersion: version,
+		ClientName:    a.clientName(),
+		ClientOS:      runtime.GOOS + "/" + runtime.GOARCH,
+		ClientVersion: version,
 	})
 	if err != nil {
 		return fmt.Errorf("start login at %s: %w", server, err)
@@ -69,11 +68,11 @@ func cmdLogin(ctx context.Context, a *app, args []string) error {
 	if err := a.saveConfig(cfg); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.stdout, "Logged in as @%s on %s.\n", displayUser(tok.User), tok.Device.Name)
+	fmt.Fprintf(a.stdout, "Logged in as @%s on %s.\n", displayUser(tok.User), tok.DeviceName)
 	return nil
 }
 
-func (a *app) pollToken(ctx context.Context, client *cliapi.Client, code *cliapi.DeviceCodeResponse) (*cliapi.TokenResponse, error) {
+func (a *app) pollToken(ctx context.Context, client *cliapi.Client, code *cliapi.DeviceCodeResponse) (*cliapi.DeviceTokenResponse, error) {
 	interval := time.Duration(code.Interval) * time.Second
 	if interval <= 0 {
 		interval = defaultPollInterval

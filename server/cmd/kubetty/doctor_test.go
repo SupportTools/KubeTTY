@@ -34,7 +34,7 @@ func TestDoctorAllChecksPass(t *testing.T) {
 		"OpenSSH": "ok", "login": "ok", "device token": "ok", "ssh key": "ok",
 		"project": "ok", "host keys": "ok", "cert": "ok",
 	}, doctorLines(ta.out.String()))
-	require.Contains(t, ta.out.String(), "@mattox on matts-mbp")
+	require.Contains(t, ta.out.String(), "valid for matts-mbp, expires")
 	require.Contains(t, ta.out.String(), "principals kubetty-project:alpha")
 	require.NoFileExists(t, ta.certPath("alpha"), "doctor only checks, it writes no cert")
 }

@@ -140,14 +140,11 @@ func tokenDetail(s *session) string {
 		return ""
 	}
 	detail := "valid"
-	if who := displayUser(s.token.User); who != "" {
-		detail = "@" + who
-		if s.token.Device.Name != "" {
-			detail += " on " + s.token.Device.Name
-		}
+	if s.token.DeviceName != "" {
+		detail += " for " + s.token.DeviceName
 	}
-	if !s.token.DeviceExpiresAt.IsZero() {
-		detail += ", expires " + s.token.DeviceExpiresAt.Local().Format(timeLayout)
+	if !s.token.ExpiresAt.IsZero() {
+		detail += ", expires " + s.token.ExpiresAt.Local().Format(timeLayout)
 	}
 	return detail
 }

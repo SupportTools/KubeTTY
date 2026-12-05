@@ -84,6 +84,7 @@ func newFakeGateway(t *testing.T, projects ...string) *fakeGateway {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+cliapi.PathDeviceCode, g.handleDeviceCode)
 	mux.HandleFunc("POST "+cliapi.PathDeviceToken, g.handleToken)
+	mux.HandleFunc("POST "+cliapi.PathDeviceRefresh, g.handleRefresh)
 	mux.HandleFunc("POST "+cliapi.PathSSHCert, g.auth(g.handleCert))
 	mux.HandleFunc("GET "+cliapi.PathSSHCA, g.auth(g.handleCA))
 	mux.HandleFunc("GET "+cliapi.PathProjects, g.auth(g.handleProjects))
@@ -176,44 +177,53 @@ func (g *fakeGateway) handleDeviceCode(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// writeDeviceError uses the device API's RFC 8628 error body.
+func writeDeviceError(w http.ResponseWriter, status int, code, desc string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": code, "error_description": desc})
+}
+
 func (g *fakeGateway) handleToken(w http.ResponseWriter, r *http.Request) {
-	var req cliapi.TokenRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeAPIError(w, http.StatusBadRequest, "bad_request", "bad json")
+	var req cliapi.DeviceTokenRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.DeviceCode != testDeviceCode {
+		writeDeviceError(w, http.StatusBadRequest, "invalid_grant", "unknown code")
 		return
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	resp := cliapi.TokenResponse{
-		AccessToken:     testAccessToken,
-		AccessExpiresAt: time.Now().Add(15 * time.Minute),
-		DeviceExpiresAt: time.Now().Add(30 * 24 * time.Hour),
-		User:            cliapi.User{Username: "matt", GitHubLogin: "mattox"},
-		Device:          cliapi.Device{ID: "d-1", Name: "matts-mbp"},
-	}
-	switch req.GrantType {
-	case cliapi.GrantDeviceCode:
-		if req.DeviceCode != testDeviceCode {
-			writeAPIError(w, http.StatusBadRequest, "invalid_grant", "unknown code")
-			return
-		}
-		if g.polls < len(g.pollScript) {
-			code := g.pollScript[g.polls]
-			g.polls++
-			writeAPIError(w, http.StatusBadRequest, code, code)
-			return
-		}
-		resp.DeviceToken = testDeviceToken
-	case cliapi.GrantRefreshToken:
-		if req.DeviceToken != testDeviceToken || g.revoked {
-			writeAPIError(w, http.StatusUnauthorized, "invalid_grant", "device revoked")
-			return
-		}
-	default:
-		writeAPIError(w, http.StatusBadRequest, "unsupported_grant_type", req.GrantType)
+	if g.polls < len(g.pollScript) {
+		code := g.pollScript[g.polls]
+		g.polls++
+		writeDeviceError(w, http.StatusBadRequest, code, code)
 		return
 	}
-	writeJSON(w, resp)
+	writeJSON(w, cliapi.DeviceTokenResponse{
+		DeviceToken: testDeviceToken,
+		DeviceID:    "d-1",
+		DeviceName:  "matts-mbp",
+		ExpiresAt:   time.Now().Add(30 * 24 * time.Hour),
+		User:        cliapi.User{Username: "matt", GitHubLogin: "mattox"},
+	})
+}
+
+func (g *fakeGateway) handleRefresh(w http.ResponseWriter, r *http.Request) {
+	var req cliapi.RefreshRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	g.mu.Lock()
+	revoked := g.revoked
+	g.mu.Unlock()
+	if req.DeviceToken != testDeviceToken || revoked {
+		writeDeviceError(w, http.StatusUnauthorized, "invalid_grant", "device revoked")
+		return
+	}
+	writeJSON(w, cliapi.RefreshResponse{
+		AccessToken:     testAccessToken,
+		AccessExpiresAt: time.Now().Add(15 * time.Minute),
+		DeviceID:        "d-1",
+		DeviceName:      "matts-mbp",
+		ExpiresAt:       time.Now().Add(30 * 24 * time.Hour),
+	})
 }
 
 func (g *fakeGateway) handleCert(w http.ResponseWriter, r *http.Request) {

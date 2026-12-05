@@ -64,6 +64,8 @@ type AccessClaims struct {
 	Username    string `json:"username"`
 	Role        string `json:"role,omitempty"`
 	GitHubLogin string `json:"gh,omitempty"`
+	// DeviceID is the device token this access token was minted from.
+	DeviceID string `json:"did,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -236,7 +238,7 @@ func (m *Manager) IssueTokenPair(ctx context.Context, user *User, meta TokenMeta
 	}
 	now := m.now()
 	accessExp := now.Add(m.accessTTL)
-	accessToken, err := m.signAccessToken(user, role, now, accessExp)
+	accessToken, err := m.signAccessToken(user, role, "", now, accessExp)
 	if err != nil {
 		log.WithFields(log.Fields{
 			"user_id":  user.ID.String(),
@@ -354,7 +356,7 @@ func (m *Manager) Refresh(ctx context.Context, token string, meta TokenMetadata)
 
 	// Issue new access token only (no rotation - reuse existing refresh token)
 	accessExp := now.Add(m.accessTTL)
-	accessToken, err := m.signAccessToken(user, role, now, accessExp)
+	accessToken, err := m.signAccessToken(user, role, "", now, accessExp)
 	if err != nil {
 		log.WithFields(log.Fields{
 			"token_id": tokenID.String(),
@@ -381,6 +383,50 @@ func (m *Manager) Refresh(ctx context.Context, token string, meta TokenMetadata)
 		RefreshExpiresAt: record.ExpiresAt, // Original expiry
 		RefreshIssuedAt:  record.IssuedAt,  // Original issue time
 	}, nil
+}
+
+// DeviceAccess is an access token minted from a device token.
+type DeviceAccess struct {
+	Token     string
+	ExpiresAt time.Time
+	Role      string
+	User      *User
+}
+
+// IssueDeviceAccessToken admits the device token's user again and signs an
+// access token with its did claim, never outliving the device token.
+func (m *Manager) IssueDeviceAccessToken(ctx context.Context, device *DeviceToken) (*DeviceAccess, error) {
+	user, err := m.store.GetUser(ctx, device.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if !user.IsActive {
+		return nil, ErrInvalidCredentials
+	}
+	role, err := m.admit(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	now := m.now()
+	exp := now.Add(m.accessTTL)
+	if device.ExpiresAt.Before(exp) {
+		exp = device.ExpiresAt
+	}
+	token, err := m.signAccessToken(user, role, device.ID.String(), now, exp)
+	if err != nil {
+		return nil, err
+	}
+	return &DeviceAccess{Token: token, ExpiresAt: exp, Role: role, User: user}, nil
+}
+
+// AccessTokenDevice returns the did claim and subject of a valid access token, without logging.
+func (m *Manager) AccessTokenDevice(token string) (deviceID, subject string, ok bool) {
+	parser := jwt.NewParser(jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(m.issuer))
+	claims := &AccessClaims{}
+	if _, err := parser.ParseWithClaims(token, claims, func(*jwt.Token) (interface{}, error) { return m.secret, nil }); err != nil {
+		return "", "", false
+	}
+	return claims.DeviceID, claims.Subject, true
 }
 
 // ValidateAccessToken parses and verifies a JWT access token.
@@ -418,11 +464,12 @@ type refreshResult struct {
 	record RefreshToken
 }
 
-func (m *Manager) signAccessToken(user *User, role string, issuedAt, expiresAt time.Time) (string, error) {
+func (m *Manager) signAccessToken(user *User, role, deviceID string, issuedAt, expiresAt time.Time) (string, error) {
 	claims := AccessClaims{
 		Username:    user.Username,
 		Role:        role,
 		GitHubLogin: user.GitHubLogin,
+		DeviceID:    deviceID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   user.ID.String(),
 			Issuer:    m.issuer,

@@ -60,6 +60,8 @@ type User struct {
 	// and open terminal tabs on AllowedProject.
 	Restricted     bool
 	AllowedProject string
+	// DeviceID is set when the access token was minted from a device token (did claim).
+	DeviceID uuid.UUID
 }
 
 // IsAdmin reports whether the user has the admin role.
@@ -223,6 +225,13 @@ func AuthenticateRequest(r *http.Request, authMgr *auth.Manager) (*User, error) 
 		return nil, auth.ErrTokenMalformed
 	}
 
+	var deviceID uuid.UUID
+	if claims.DeviceID != "" {
+		if deviceID, err = uuid.Parse(claims.DeviceID); err != nil {
+			return nil, auth.ErrTokenMalformed
+		}
+	}
+
 	log.WithFields(log.Fields{
 		"path":      r.URL.Path,
 		"client_ip": r.RemoteAddr,
@@ -230,7 +239,7 @@ func AuthenticateRequest(r *http.Request, authMgr *auth.Manager) (*User, error) 
 		"username":  claims.Username,
 	}).Debug("auth/helpers: token validated successfully")
 
-	return &User{ID: userID, Username: claims.Username, Role: claims.Role, GitHubLogin: claims.GitHubLogin}, nil
+	return &User{ID: userID, Username: claims.Username, Role: claims.Role, GitHubLogin: claims.GitHubLogin, DeviceID: deviceID}, nil
 }
 
 // HandleAuthFailure sends a standardized authentication failure response.

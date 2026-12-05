@@ -18,6 +18,7 @@ import (
 	gatewayconfig "github.com/supporttools/KubeTTY/server/internal/gateway/config"
 	"github.com/supporttools/KubeTTY/server/internal/gateway/manager"
 	"github.com/supporttools/KubeTTY/server/internal/gateway/tabs"
+	handlers_auth "github.com/supporttools/KubeTTY/server/internal/handlers/auth"
 	"github.com/supporttools/KubeTTY/server/internal/shared/metrics"
 )
 
@@ -190,6 +191,8 @@ type testServerOpts struct {
 	noTabManager  bool
 	noTabStore    bool
 	customUIFiles fstest.MapFS
+	cliAllow      string
+	restricted    map[string]string
 }
 
 // testEnv bundles a server with its fakes.
@@ -254,6 +257,13 @@ func newTestServer(t *testing.T, opts testServerOpts) *testEnv {
 	}
 	if !opts.noTabStore {
 		srv.tabStore = store
+	}
+	srv.restrictedUsers = opts.restricted
+	if opts.cliAllow != "" {
+		allow, err := handlers_auth.ParseCLIAllowlist(opts.cliAllow)
+		require.NoError(t, err)
+		srv.cliAllow = allow
+		srv.deviceFlow = auth.NewDeviceFlow(auth.NewMockDeviceStore(), auth.DefaultDeviceFlowConfig())
 	}
 	return &testEnv{srv: srv, store: store, mgr: mgr}
 }

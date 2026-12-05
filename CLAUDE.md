@@ -327,6 +327,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 | `AUTH_COOKIE_DOMAIN` | Cookie domain | No | - |
 | `AUTH_COOKIE_SECURE` | Cookie secure flag | No | true |
 | `KUBETTY_EXEC_MODE` | Connection mode: `websocket` (legacy) or `exec` (kubectl exec) | No | websocket |
+| `CLOUDFLARE_EDGE_SECRET` | Value Cloudflare adds as `X-Kubetty-Edge-Secret`; when set, `CF-Connecting-IP` is trusted only on requests that carry it | No | - |
 
 ### Project-Specific
 | Variable | Description | Required | Default |

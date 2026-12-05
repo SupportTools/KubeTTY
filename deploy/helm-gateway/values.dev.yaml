@@ -41,6 +41,12 @@ auth:
   cookieDomain: ""
   cookieSecure: true   # public over HTTPS
 
+# From Vault secret/kubetty/cloudflare-edge through ESO (cluster-services
+# kubetty/a1-ops-prd/gateway-secrets/edge-secret-dev.yaml).
+edgeSecret:
+  secretName: kubetty-gateway-edge
+  key: edge-secret
+
 # Dev project catalog - empty for dev (uses dynamic projects only)
 catalog:
   inline: |

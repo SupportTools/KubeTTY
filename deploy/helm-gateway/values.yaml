@@ -71,6 +71,14 @@ auth:
   cookieDomain: ""
   cookieSecure: true
 
+# Secret with the value Cloudflare adds as X-Kubetty-Edge-Secret on every request.
+# When the Secret exists, the gateway trusts CF-Connecting-IP only on requests that
+# carry that value. A missing Secret keeps CF-Connecting-IP trusted from any caller.
+# The gateway reads it at start, so restart it after the Secret appears or changes.
+edgeSecret:
+  secretName: ""
+  key: edge-secret
+
 # Project catalog configuration
 catalog:
   # Inline YAML content for projects catalog

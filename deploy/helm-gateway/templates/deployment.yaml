@@ -134,6 +134,14 @@ spec:
             - name: AUTH_RESTRICTED_USERS
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.edgeSecret.secretName }}
+            - name: CLOUDFLARE_EDGE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: {{ $.Values.edgeSecret.key | quote }}
+                  optional: true
+            {{- end }}
             {{- if or .Values.catalog.inline .Values.catalog.existingConfigMap }}
             - name: PROJECT_CATALOG_PATH
               value: "{{ .Values.catalog.mountPath }}/{{ .Values.catalog.fileName }}"

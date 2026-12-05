@@ -354,3 +354,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 | Test command | `make test-all-local` |
 | Lint command | `make vet` |
 | Tech stack | Go + React/TypeScript |
+
+## Design System
+
+Read docs/design-system.md before visual or UI work: it defines the fonts, colors, spacing, and aesthetic direction. Ask the user before departing from it. When reviewing or QA-ing UI, flag code that doesn't match docs/design-system.md. DESIGN.md is the architecture document, not the design system.

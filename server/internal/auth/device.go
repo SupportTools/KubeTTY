@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -245,6 +246,81 @@ func (f *DeviceFlow) RunCleanup(ctx context.Context, interval time.Duration) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// AuthenticateDevice checks a plain device token from the CLI and records its use.
+func (f *DeviceFlow) AuthenticateDevice(ctx context.Context, plain string) (*DeviceToken, error) {
+	id, secret, err := ParseDeviceToken(plain)
+	if err != nil {
+		return nil, err
+	}
+	tok, err := f.store.GetDeviceToken(ctx, id)
+	if errors.Is(err, ErrDeviceTokenNotFound) {
+		return nil, ErrTokenMalformed
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !hmac.Equal(tok.TokenHash, hashSecret(secret)) {
+		return nil, ErrTokenMalformed
+	}
+	if err := f.active(tok); err != nil {
+		return nil, err
+	}
+	if err := f.store.TouchDeviceToken(ctx, tok.ID, f.cfg.Now()); err != nil {
+		log.WithError(err).WithField("device_id", tok.ID.String()).Warn("auth/device: could not record device use")
+	}
+	return tok, nil
+}
+
+// CheckDevice is the did check: the device token must belong to userID and be neither revoked nor expired.
+func (f *DeviceFlow) CheckDevice(ctx context.Context, deviceID, userID uuid.UUID) error {
+	tok, err := f.store.GetDeviceToken(ctx, deviceID)
+	if errors.Is(err, ErrDeviceTokenNotFound) {
+		return ErrTokenRevoked
+	}
+	if err != nil {
+		return err
+	}
+	if tok.UserID != userID {
+		return ErrTokenRevoked
+	}
+	return f.active(tok)
+}
+
+func (f *DeviceFlow) active(tok *DeviceToken) error {
+	if tok.RevokedAt != nil {
+		return ErrTokenRevoked
+	}
+	if !f.cfg.Now().Before(tok.ExpiresAt) {
+		return ErrTokenExpired
+	}
+	return nil
+}
+
+func (f *DeviceFlow) ListDevices(ctx context.Context, userID uuid.UUID) ([]DeviceToken, error) {
+	return f.store.ListDeviceTokens(ctx, userID)
+}
+
+func (f *DeviceFlow) RevokeDevice(ctx context.Context, userID, deviceID uuid.UUID) error {
+	return f.store.RevokeDeviceToken(ctx, userID, deviceID, f.cfg.Now())
+}
+
+func (f *DeviceFlow) Now() time.Time {
+	return f.cfg.Now()
+}
+
+// IsDeviceToken reports whether s looks like a device token rather than a browser refresh token.
+func IsDeviceToken(s string) bool {
+	return strings.HasPrefix(s, deviceTokenPrefix)
+}
+
+func ParseDeviceToken(s string) (uuid.UUID, []byte, error) {
+	rest, ok := strings.CutPrefix(s, deviceTokenPrefix)
+	if !ok {
+		return uuid.Nil, nil, ErrTokenMalformed
+	}
+	return ParseRefreshToken(rest)
 }
 
 // NormalizeUserCode accepts a user code in any case, with or without the dash.

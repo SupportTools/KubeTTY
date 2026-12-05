@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+
 	"github.com/supporttools/KubeTTY/server/internal/auth"
 	"github.com/supporttools/KubeTTY/server/internal/shared/util"
 
@@ -23,11 +25,14 @@ const (
 	MaxDeviceNameRunes  = 40
 )
 
-// DeviceHandlers serves the CLI device login. Code and Token are public;
-// Lookup, Approve and Deny need a signed-in, allowlisted user.
+// DeviceHandlers serves the CLI device login. Code, Token and Refresh are
+// public; the rest need a signed-in, allowlisted user.
 type DeviceHandlers struct {
-	Flow  *auth.DeviceFlow
-	Users auth.Store
+	Flow       *auth.DeviceFlow
+	Users      auth.Store
+	Manager    *auth.Manager
+	Allow      CLIAllowlist
+	Restricted map[string]string
 }
 
 type deviceCodeRequest struct {
@@ -38,6 +43,10 @@ type deviceCodeRequest struct {
 
 type deviceTokenRequest struct {
 	DeviceCode string `json:"device_code"`
+}
+
+type deviceRefreshRequest struct {
+	DeviceToken string `json:"device_token"`
 }
 
 type userCodeRequest struct {
@@ -124,14 +133,140 @@ func (h *DeviceHandlers) Token(w http.ResponseWriter, r *http.Request) {
 		"user_id":     tok.UserID.String(),
 		"client_ip":   util.ClientIPFromRequest(r),
 	}).Info("auth/device: device token issued")
-	w.Header().Set("Cache-Control", "no-store")
-	_ = util.WriteJSON(w, http.StatusOK, map[string]any{
+	body := map[string]any{
 		"device_token": plain,
 		"device_id":    tok.ID.String(),
 		"device_name":  tok.Name,
 		"expires_at":   tok.ExpiresAt,
 		"user":         user,
+	}
+	if access, err := h.Manager.IssueDeviceAccessToken(r.Context(), tok); err == nil {
+		body["access_token"] = access.Token
+		body["access_expires_at"] = access.ExpiresAt
+	} else {
+		log.WithError(err).WithField("device_id", tok.ID.String()).Warn("auth/device: no access token with the new device token")
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	_ = util.WriteJSON(w, http.StatusOK, body)
+}
+
+// Refresh trades a device token for an access token with its did claim.
+func (h *DeviceHandlers) Refresh(w http.ResponseWriter, r *http.Request) {
+	var req deviceRefreshRequest
+	if !decodeDeviceBody(w, r, &req) {
+		return
+	}
+	tok, err := h.Flow.AuthenticateDevice(r.Context(), strings.TrimSpace(req.DeviceToken))
+	switch {
+	case errors.Is(err, auth.ErrTokenMalformed):
+		writeOAuthError(w, http.StatusUnauthorized, "invalid_token", "unknown device token, run kubetty login")
+		return
+	case errors.Is(err, auth.ErrTokenRevoked):
+		writeOAuthError(w, http.StatusUnauthorized, "device_revoked", "this device was revoked, run kubetty login")
+		return
+	case errors.Is(err, auth.ErrTokenExpired):
+		writeOAuthError(w, http.StatusUnauthorized, "device_expired", "this device login expired, run kubetty login")
+		return
+	case err != nil:
+		log.WithError(err).Error("auth/device: device token check failed")
+		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "try again")
+		return
+	}
+
+	access, err := h.Manager.IssueDeviceAccessToken(r.Context(), tok)
+	switch {
+	case errors.Is(err, auth.ErrNotAdmitted), errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrUserNotFound):
+		writeOAuthError(w, http.StatusUnauthorized, "account_not_allowed", "this account may no longer sign in")
+		return
+	case err != nil:
+		log.WithError(err).WithField("device_id", tok.ID.String()).Error("auth/device: access token for device failed")
+		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "try again")
+		return
+	}
+	u := &User{ID: access.User.ID, Username: access.User.Username, GitHubLogin: access.User.GitHubLogin, Role: access.Role}
+	if !h.Allow.Allows(u, h.Restricted) {
+		log.WithFields(log.Fields{"device_id": tok.ID.String(), "username": u.Username}).Info("auth/device: refresh refused, user left the CLI allowlist")
+		WriteNotFound(w)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	_ = util.WriteJSON(w, http.StatusOK, map[string]any{
+		"access_token":      access.Token,
+		"access_expires_at": access.ExpiresAt,
+		"device_id":         tok.ID.String(),
+		"device_name":       tok.Name,
+		"expires_at":        tok.ExpiresAt,
 	})
+}
+
+// ListDevices returns the user's devices, newest first, revoked and expired included.
+func (h *DeviceHandlers) ListDevices(w http.ResponseWriter, r *http.Request) {
+	user := UserFromContext(r.Context())
+	if user == nil {
+		_ = util.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "authentication required"})
+		return
+	}
+	tokens, err := h.Flow.ListDevices(r.Context(), user.ID)
+	if err != nil {
+		log.WithError(err).Error("auth/device: list devices failed")
+		_ = util.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "unavailable"})
+		return
+	}
+	now := h.Flow.Now()
+	devices := make([]map[string]any, 0, len(tokens))
+	for _, t := range tokens {
+		status := "active"
+		switch {
+		case t.RevokedAt != nil:
+			status = "revoked"
+		case !now.Before(t.ExpiresAt):
+			status = "expired"
+		}
+		devices = append(devices, map[string]any{
+			"id":             t.ID.String(),
+			"name":           t.Name,
+			"client_os":      t.ClientOS,
+			"client_version": t.ClientVersion,
+			"client_ip":      t.ClientIP,
+			"created_at":     t.CreatedAt,
+			"expires_at":     t.ExpiresAt,
+			"last_used_at":   t.LastUsedAt,
+			"revoked_at":     t.RevokedAt,
+			"status":         status,
+		})
+	}
+	_ = util.WriteJSON(w, http.StatusOK, map[string]any{"devices": devices})
+}
+
+// RevokeDevice revokes one of the user's devices; its access tokens stop working at once.
+func (h *DeviceHandlers) RevokeDevice(w http.ResponseWriter, r *http.Request) {
+	user := UserFromContext(r.Context())
+	if user == nil {
+		_ = util.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "authentication required"})
+		return
+	}
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		_ = util.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "device_not_found"})
+		return
+	}
+	err = h.Flow.RevokeDevice(r.Context(), user.ID, id)
+	if errors.Is(err, auth.ErrDeviceTokenNotFound) {
+		_ = util.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "device_not_found"})
+		return
+	}
+	if err != nil {
+		log.WithError(err).Error("auth/device: revoke failed")
+		_ = util.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "unavailable"})
+		return
+	}
+	log.WithFields(log.Fields{
+		"device_id":  id.String(),
+		"user_id":    user.ID.String(),
+		"username":   user.Username,
+		"browser_ip": util.ClientIPFromRequest(r),
+	}).Info("auth/device: device revoked")
+	_ = util.WriteJSON(w, http.StatusOK, map[string]any{"status": "revoked"})
 }
 
 func (h *DeviceHandlers) Lookup(w http.ResponseWriter, r *http.Request) {

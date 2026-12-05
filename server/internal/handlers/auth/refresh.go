@@ -96,6 +96,12 @@ func NewAuthRefreshHandler(cfg AuthConfig, authMgr *auth.Manager) http.HandlerFu
 			return
 		}
 
+		if auth.IsDeviceToken(token) {
+			log.WithField("client_ip", util.ClientIPFromRequest(r)).Warn("auth/refresh: device token refused")
+			_ = apierrors.WriteError(w, apierrors.Unauthorized("device tokens can't refresh here, use /api/device/refresh", ""))
+			return
+		}
+
 		// Parse token to get ID for logging (without exposing secret)
 		tokenID, _, parseErr := auth.ParseRefreshToken(token)
 		tokenIDStr := "parse_failed"

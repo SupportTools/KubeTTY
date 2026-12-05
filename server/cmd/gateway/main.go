@@ -568,7 +568,28 @@ func main() {
 // is enabled) and applies the auth-warning and logging middlewares.
 // Extracted from main() so route registration can be exercised in tests.
 func (s *server) routes(settingsStore settings.Store) http.Handler {
-	mux := http.NewServeMux()
+	h, _ := s.routesWithPatterns(settingsStore)
+	return h
+}
+
+// routeMux records each registered pattern, so tests can walk every route.
+type routeMux struct {
+	*http.ServeMux
+	patterns []string
+}
+
+func (m *routeMux) Handle(pattern string, h http.Handler) {
+	m.patterns = append(m.patterns, pattern)
+	m.ServeMux.Handle(pattern, h)
+}
+
+func (m *routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	m.patterns = append(m.patterns, pattern)
+	m.ServeMux.HandleFunc(pattern, h)
+}
+
+func (s *server) routesWithPatterns(settingsStore settings.Store) (http.Handler, []string) {
+	mux := &routeMux{ServeMux: http.NewServeMux()}
 	mux.Handle("/metrics", promhttp.Handler())
 	mux.Handle("/debug/vars", expvar.Handler())
 
@@ -733,27 +754,34 @@ func (s *server) routes(settingsStore settings.Store) http.Handler {
 	mux.Handle("/", s.appMetrics.InstrumentHandler("static", s.staticHandler()))
 
 	// Apply middlewares: auth warning (adds X-Auth-Warning header when auth disabled), then logging
-	handler := sharedserver.AuthWarningMiddleware(s.cfg.AuthMode)(mux)
+	var handler http.Handler = mux
+	if s.authEnabled() {
+		handler = handlers_auth.ScopeDeviceTokens(s.authMgr, s.deviceFlow)(handler)
+	}
+	handler = sharedserver.AuthWarningMiddleware(s.cfg.AuthMode)(handler)
 	handler = sharedserver.LoggingMiddleware(handler)
 	handler = sharedserver.EdgeSecretMiddleware(s.cfg.EdgeSecret)(handler)
-	return handler
+	return handler, mux.patterns
 }
 
 // deviceRoutes registers the CLI device login; every /api/device/ path is 404 while it is off.
 // The user routes check the CLI allowlist before RestrictUsers, so users outside it get 404.
-func (s *server) deviceRoutes(mux *http.ServeMux, authenticate, restrict func(http.Handler) http.Handler) {
+func (s *server) deviceRoutes(mux *routeMux, authenticate, restrict func(http.Handler) http.Handler) {
 	mux.HandleFunc("/api/device/", func(w http.ResponseWriter, r *http.Request) { handlers_auth.WriteNotFound(w) })
 	if s.deviceFlow == nil || !s.authEnabled() {
 		return
 	}
-	h := &handlers_auth.DeviceHandlers{Flow: s.deviceFlow, Users: s.authStore}
+	h := &handlers_auth.DeviceHandlers{Flow: s.deviceFlow, Users: s.authStore, Manager: s.authMgr, Allow: s.cliAllow, Restricted: s.restrictedUsers}
 	cliOnly := handlers_auth.RequireCLIAccess(s.cliAllow, s.restrictedUsers)
 	cliUser := func(next http.HandlerFunc) http.Handler { return authenticate(cliOnly(restrict(next))) }
 	mux.HandleFunc("POST /api/device/code", h.Code)
 	mux.HandleFunc("POST /api/device/token", h.Token)
+	mux.HandleFunc("POST /api/device/refresh", h.Refresh)
 	mux.Handle("POST /api/device/lookup", cliUser(h.Lookup))
 	mux.Handle("POST /api/device/approve", cliUser(h.Approve))
 	mux.Handle("POST /api/device/deny", cliUser(h.Deny))
+	mux.Handle("GET /api/device/tokens", cliUser(h.ListDevices))
+	mux.Handle("DELETE /api/device/tokens/{id}", cliUser(h.RevokeDevice))
 }
 
 type server struct {

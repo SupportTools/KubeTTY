@@ -2,6 +2,7 @@ package auth
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -25,6 +26,7 @@ type deviceTestEnv struct {
 	cliIP  string
 	webIP  string
 	approv *User
+	mgr    *auth.Manager
 }
 
 func newDeviceTestEnv(t *testing.T) *deviceTestEnv {
@@ -41,7 +43,12 @@ func newDeviceTestEnv(t *testing.T) *deviceTestEnv {
 	env.approv = &User{ID: env.user.ID, Username: "alice", GitHubLogin: "alice", Role: auth.RoleAdmin}
 	cfg := auth.DefaultDeviceFlowConfig()
 	cfg.Now = func() time.Time { return env.clock }
-	env.h = &DeviceHandlers{Flow: auth.NewDeviceFlow(env.store, cfg), Users: env.users}
+	mgr, err := auth.NewManager(env.users, "test-secret-key-that-is-at-least-32-bytes-long", "kubetty-test", 15*time.Minute, time.Hour)
+	require.NoError(t, err)
+	allow, err := ParseCLIAllowlist("admins")
+	require.NoError(t, err)
+	env.mgr = mgr
+	env.h = &DeviceHandlers{Flow: auth.NewDeviceFlow(env.store, cfg), Users: env.users, Manager: mgr, Allow: allow}
 	return env
 }
 
@@ -147,7 +154,10 @@ func TestDeviceToken_ApproveFlow(t *testing.T) {
 	require.Equal(t, env.user.ID.String(), user["id"])
 	require.Equal(t, "alice", user["username"])
 	require.Equal(t, "alice", user["github_login"])
-	require.NotContains(t, body, "access_token", "device tokens get access tokens only once the route scope exists")
+	claims, err := env.mgr.ValidateAccessToken(body["access_token"].(string))
+	require.NoError(t, err)
+	require.Equal(t, body["device_id"], claims.DeviceID, "the access token carries the did claim")
+	require.NotEmpty(t, body["access_expires_at"])
 
 	rec, body = env.poll(t, deviceCode)
 	require.Equal(t, http.StatusBadRequest, rec.Code)
@@ -291,4 +301,181 @@ func TestRequireCLIAccess(t *testing.T) {
 
 	rec, _ = serveWithUser(mw, httptest.NewRequest(http.MethodPost, "/api/device/lookup", nil), nil)
 	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func (e *deviceTestEnv) login(t *testing.T) (deviceToken, deviceID string) {
+	t.Helper()
+	deviceCode, userCode := e.start(t)
+	rec, _ := e.do(t, e.h.Approve, e.webIP, e.approv, map[string]string{"user_code": userCode, "device_name": "laptop"})
+	require.Equal(t, http.StatusOK, rec.Code)
+	rec, body := e.poll(t, deviceCode)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	return body["device_token"].(string), body["device_id"].(string)
+}
+
+func TestDeviceRefresh(t *testing.T) {
+	env := newDeviceTestEnv(t)
+	deviceToken, deviceID := env.login(t)
+
+	rec, body := env.do(t, env.h.Refresh, env.cliIP, nil, map[string]string{"device_token": deviceToken})
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+	require.Equal(t, deviceID, body["device_id"])
+	require.Equal(t, "laptop", body["device_name"])
+	claims, err := env.mgr.ValidateAccessToken(body["access_token"].(string))
+	require.NoError(t, err)
+	require.Equal(t, deviceID, claims.DeviceID)
+	require.Equal(t, auth.RoleAdmin, claims.Role)
+
+	rec, body = env.do(t, env.h.Refresh, env.cliIP, nil, map[string]string{"device_token": "kdt_" + uuid.NewString() + ".c2VjcmV0"})
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.Equal(t, "invalid_token", body["error"])
+
+	env.h.Allow, _ = ParseCLIAllowlist("someone-else")
+	rec, body = env.do(t, env.h.Refresh, env.cliIP, nil, map[string]string{"device_token": deviceToken})
+	require.Equal(t, http.StatusNotFound, rec.Code, "a user taken off the allowlist gets no new access token")
+	require.Equal(t, "not found", body["error"])
+	env.h.Allow, _ = ParseCLIAllowlist("admins")
+
+	env.mgr.SetAdmission(func(context.Context, *auth.User) (string, error) { return "", auth.ErrNotAdmitted })
+	rec, body = env.do(t, env.h.Refresh, env.cliIP, nil, map[string]string{"device_token": deviceToken})
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.Equal(t, "account_not_allowed", body["error"])
+	env.mgr.SetAdmission(nil)
+
+	rec, _ = env.do(t, env.h.RevokeDevice, env.webIP, env.approv, nil)
+	require.Equal(t, http.StatusNotFound, rec.Code, "no id in the path")
+	require.NoError(t, env.h.Flow.RevokeDevice(t.Context(), env.user.ID, uuid.MustParse(deviceID)))
+	rec, body = env.do(t, env.h.Refresh, env.cliIP, nil, map[string]string{"device_token": deviceToken})
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.Equal(t, "device_revoked", body["error"])
+
+	deviceToken2, _ := env.login(t)
+	env.clock = env.clock.Add(30 * 24 * time.Hour)
+	rec, body = env.do(t, env.h.Refresh, env.cliIP, nil, map[string]string{"device_token": deviceToken2})
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.Equal(t, "device_expired", body["error"])
+}
+
+func TestDeviceListAndRevoke(t *testing.T) {
+	env := newDeviceTestEnv(t)
+	_, first := env.login(t)
+	env.clock = env.clock.Add(time.Minute)
+	_, second := env.login(t)
+
+	revoke := func(user *User, id string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete, "/api/device/tokens/"+id, nil)
+		req.SetPathValue("id", id)
+		if user != nil {
+			req = req.WithContext(ContextWithUser(req.Context(), user))
+		}
+		rec := httptest.NewRecorder()
+		env.h.RevokeDevice(rec, req)
+		return rec
+	}
+	other := &User{ID: uuid.New(), Username: "mallory"}
+	require.Equal(t, http.StatusNotFound, revoke(other, first).Code, "another user can't revoke it")
+	require.Equal(t, http.StatusNotFound, revoke(env.approv, "not-a-uuid").Code)
+	require.Equal(t, http.StatusUnauthorized, revoke(nil, first).Code)
+	require.Equal(t, http.StatusOK, revoke(env.approv, first).Code)
+	require.Equal(t, http.StatusOK, revoke(env.approv, first).Code, "revoke is idempotent")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/device/tokens", nil)
+	req = req.WithContext(ContextWithUser(req.Context(), env.approv))
+	rec := httptest.NewRecorder()
+	env.h.ListDevices(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	var body struct {
+		Devices []map[string]any `json:"devices"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.Len(t, body.Devices, 2)
+	require.Equal(t, second, body.Devices[0]["id"], "newest first")
+	require.Equal(t, "active", body.Devices[0]["status"])
+	require.Equal(t, first, body.Devices[1]["id"])
+	require.Equal(t, "revoked", body.Devices[1]["status"])
+	require.NotNil(t, body.Devices[1]["revoked_at"])
+	require.Equal(t, "laptop", body.Devices[0]["name"])
+
+	env.clock = env.clock.Add(31 * 24 * time.Hour)
+	rec = httptest.NewRecorder()
+	env.h.ListDevices(rec, req)
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.Equal(t, "expired", body.Devices[0]["status"])
+}
+
+func TestScopeDeviceTokens(t *testing.T) {
+	env := newDeviceTestEnv(t)
+	deviceToken, deviceID := env.login(t)
+	_, body := env.do(t, env.h.Refresh, env.cliIP, nil, map[string]string{"device_token": deviceToken})
+	didToken := body["access_token"].(string)
+	pair, err := env.mgr.IssueTokenPair(t.Context(), env.user, auth.TokenMetadata{})
+	require.NoError(t, err)
+
+	reached := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached = true })
+	call := func(flow *auth.DeviceFlow, method, path, token string, cookie bool) *httptest.ResponseRecorder {
+		reached = false
+		req := httptest.NewRequest(method, path, nil)
+		if cookie {
+			req.AddCookie(&http.Cookie{Name: AccessTokenCookieName, Value: token})
+		} else if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		rec := httptest.NewRecorder()
+		ScopeDeviceTokens(env.mgr, flow)(next).ServeHTTP(rec, req)
+		return rec
+	}
+
+	for _, path := range []string{"/api/ssh/cert", "/api/ssh/ca", "/ssh", "/mcp", "/api/projects", "/api/version", "/api/device/refresh"} {
+		call(env.h.Flow, http.MethodGet, path, didToken, false)
+		require.True(t, reached, path)
+	}
+	for _, path := range []string{"/api/admin/projects", "/api/tabs", "/ws", "/api/auth/me", "/api/auth/refresh", "/api/device/tokens", "/api/projects/x", "/"} {
+		rec := call(env.h.Flow, http.MethodGet, path, didToken, false)
+		require.Equal(t, http.StatusForbidden, rec.Code, path)
+		require.False(t, reached, path)
+	}
+	rec := call(env.h.Flow, http.MethodGet, "/api/admin/projects", didToken, true)
+	require.Equal(t, http.StatusForbidden, rec.Code, "a did token in the cookie gets the same scope")
+
+	call(env.h.Flow, http.MethodGet, "/api/admin/projects", pair.AccessToken, false)
+	require.True(t, reached, "browser tokens are untouched")
+	call(env.h.Flow, http.MethodGet, "/api/admin/projects", "garbage", false)
+	require.True(t, reached, "invalid tokens are left to RequireAuth")
+	call(env.h.Flow, http.MethodGet, "/api/admin/projects", "", false)
+	require.True(t, reached)
+
+	rec = call(nil, http.MethodGet, "/api/projects", didToken, false)
+	require.Equal(t, http.StatusUnauthorized, rec.Code, "with device login off, did tokens are refused")
+
+	require.NoError(t, env.h.Flow.RevokeDevice(t.Context(), env.user.ID, uuid.MustParse(deviceID)))
+	rec = call(env.h.Flow, http.MethodGet, "/api/ssh/cert", didToken, false)
+	require.Equal(t, http.StatusUnauthorized, rec.Code, "an issued access token stops working when its device is revoked")
+	require.False(t, reached)
+
+	env.store.Err = errors.New("db down")
+	rec = call(env.h.Flow, http.MethodGet, "/api/ssh/cert", didToken, false)
+	require.Equal(t, http.StatusServiceUnavailable, rec.Code, "a failed check refuses")
+	require.False(t, reached)
+}
+
+func TestAuthRefresh_RefusesDeviceTokens(t *testing.T) {
+	env := newDeviceTestEnv(t)
+	deviceToken, _ := env.login(t)
+	h := NewAuthRefreshHandler(newTestConfig(), env.mgr)
+
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, "/api/auth/refresh", strings.NewReader(`{"refreshToken":"`+deviceToken+`"}`)),
+		func() *http.Request {
+			r := httptest.NewRequest(http.MethodPost, "/api/auth/refresh", nil)
+			r.AddCookie(&http.Cookie{Name: RefreshTokenCookieName, Value: deviceToken})
+			return r
+		}(),
+	} {
+		rec := httptest.NewRecorder()
+		h(rec, req)
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+		require.Contains(t, rec.Body.String(), "device tokens can't refresh here")
+	}
 }

@@ -272,3 +272,117 @@ func TestPGStore_DeviceFlowEndToEnd(t *testing.T) {
 	_, err = flow.Lookup(ctx, start.UserCode)
 	require.ErrorIs(t, err, ErrDeviceCodeNotFound)
 }
+
+func issueTestDevice(t *testing.T, flow *DeviceFlow, clock *testClock, userID uuid.UUID) (*DeviceToken, string) {
+	t.Helper()
+	ctx := context.Background()
+	start, err := flow.Start(ctx, laptop("203.0.113.7"))
+	require.NoError(t, err)
+	_, err = flow.Decide(ctx, start.UserCode, userID, true, "laptop")
+	require.NoError(t, err)
+	clock.advance(5 * time.Second)
+	tok, plain, err := flow.Poll(ctx, start.DeviceCode)
+	require.NoError(t, err)
+	return tok, plain
+}
+
+func TestDeviceFlow_AuthenticateDevice(t *testing.T) {
+	clock := newTestClock()
+	store := NewMockDeviceStore()
+	flow := newTestFlow(store, clock)
+	ctx := context.Background()
+	userID := uuid.New()
+	tok, plain := issueTestDevice(t, flow, clock, userID)
+
+	clock.advance(time.Minute)
+	got, err := flow.AuthenticateDevice(ctx, plain)
+	require.NoError(t, err)
+	require.Equal(t, tok.ID, got.ID)
+	stored, err := store.GetDeviceToken(ctx, tok.ID)
+	require.NoError(t, err)
+	require.NotNil(t, stored.LastUsedAt)
+	require.Equal(t, clock.t, *stored.LastUsedAt, "use is recorded for the Devices list")
+
+	wrongSecret := plain[:len(plain)-4] + "AAAA"
+	for _, bad := range []string{"", "kdt_", "kdt_nope.x", "kdt_" + uuid.NewString() + ".c2VjcmV0", wrongSecret, strings.TrimPrefix(plain, "kdt_")} {
+		_, err := flow.AuthenticateDevice(ctx, bad)
+		require.ErrorIs(t, err, ErrTokenMalformed, bad)
+	}
+
+	require.NoError(t, flow.RevokeDevice(ctx, userID, tok.ID))
+	_, err = flow.AuthenticateDevice(ctx, plain)
+	require.ErrorIs(t, err, ErrTokenRevoked)
+
+	tok2, plain2 := issueTestDevice(t, flow, clock, userID)
+	clock.t = tok2.ExpiresAt
+	_, err = flow.AuthenticateDevice(ctx, plain2)
+	require.ErrorIs(t, err, ErrTokenExpired, "a device token lasts 30 days")
+}
+
+func TestDeviceFlow_CheckDevice(t *testing.T) {
+	clock := newTestClock()
+	flow := newTestFlow(NewMockDeviceStore(), clock)
+	ctx := context.Background()
+	userID := uuid.New()
+	tok, _ := issueTestDevice(t, flow, clock, userID)
+
+	require.NoError(t, flow.CheckDevice(ctx, tok.ID, userID))
+	require.ErrorIs(t, flow.CheckDevice(ctx, tok.ID, uuid.New()), ErrTokenRevoked, "a did for another user's device is refused")
+	require.ErrorIs(t, flow.CheckDevice(ctx, uuid.New(), userID), ErrTokenRevoked, "a deleted device is refused")
+
+	require.ErrorIs(t, flow.RevokeDevice(ctx, uuid.New(), tok.ID), ErrDeviceTokenNotFound, "only the owner revokes")
+	require.NoError(t, flow.RevokeDevice(ctx, userID, tok.ID))
+	require.ErrorIs(t, flow.CheckDevice(ctx, tok.ID, userID), ErrTokenRevoked)
+
+	tok2, _ := issueTestDevice(t, flow, clock, userID)
+	clock.t = tok2.ExpiresAt
+	require.ErrorIs(t, flow.CheckDevice(ctx, tok2.ID, userID), ErrTokenExpired)
+}
+
+func TestManager_IssueDeviceAccessToken(t *testing.T) {
+	users := NewMockStore()
+	user := &User{ID: uuid.New(), Username: "alice", GitHubLogin: "alice", IsActive: true}
+	users.AddUser(user)
+	mgr, err := NewManager(users, "test-secret-key-that-is-at-least-32-bytes-long", "kubetty-test", 15*time.Minute, time.Hour)
+	require.NoError(t, err)
+	now := time.Now().Truncate(time.Second)
+	mgr.now = func() time.Time { return now }
+
+	device := &DeviceToken{ID: uuid.New(), UserID: user.ID, ExpiresAt: now.Add(30 * 24 * time.Hour)}
+	access, err := mgr.IssueDeviceAccessToken(context.Background(), device)
+	require.NoError(t, err)
+	require.Equal(t, now.Add(15*time.Minute), access.ExpiresAt)
+	require.Equal(t, RoleAdmin, access.Role)
+	require.Equal(t, "alice", access.User.Username)
+
+	claims, err := mgr.ValidateAccessToken(access.Token)
+	require.NoError(t, err)
+	require.Equal(t, device.ID.String(), claims.DeviceID)
+	require.Equal(t, user.ID.String(), claims.Subject)
+	did, sub, ok := mgr.AccessTokenDevice(access.Token)
+	require.True(t, ok)
+	require.Equal(t, device.ID.String(), did)
+	require.Equal(t, user.ID.String(), sub)
+
+	pair, err := mgr.IssueTokenPair(context.Background(), user, TokenMetadata{})
+	require.NoError(t, err)
+	did, _, ok = mgr.AccessTokenDevice(pair.AccessToken)
+	require.True(t, ok)
+	require.Empty(t, did, "browser tokens carry no did")
+	_, _, ok = mgr.AccessTokenDevice("garbage")
+	require.False(t, ok)
+
+	device.ExpiresAt = now.Add(5 * time.Minute)
+	access, err = mgr.IssueDeviceAccessToken(context.Background(), device)
+	require.NoError(t, err)
+	require.Equal(t, device.ExpiresAt, access.ExpiresAt, "an access token never outlives its device token")
+
+	mgr.SetAdmission(func(context.Context, *User) (string, error) { return "", ErrNotAdmitted })
+	_, err = mgr.IssueDeviceAccessToken(context.Background(), device)
+	require.ErrorIs(t, err, ErrNotAdmitted, "admission runs again for every device access token")
+
+	mgr.SetAdmission(nil)
+	user.IsActive = false
+	_, err = mgr.IssueDeviceAccessToken(context.Background(), device)
+	require.ErrorIs(t, err, ErrInvalidCredentials)
+}
